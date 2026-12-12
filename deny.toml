@@ -1,0 +1,29 @@
+# cargo-deny policy (spec §34: dependency/license check).
+# Tighten the allow list as dependencies are introduced through ADRs.
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+ignore = []
+
+[licenses]
+version = 2
+# Workspace crates are dual-licensed under `MIT OR Apache-2.0` (ADR-041) and
+# are checked against `allow` alongside third-party crates.
+allow = ["MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "Zlib", "MPL-2.0", "CDLA-Permissive-2.0"]
+# CDLA-Permissive-2.0: webpki-roots (Mozilla CA bundle data, pulled by ureq/rustls). DEP-010.
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Intra-workspace `path` dependencies carry no version; permit that for
+# unpublished (`publish = false`) crates only. Registry wildcards stay denied.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+
+# DEP-008 tooling manifest is audited separately by scripts/check_ropey_tool_audit.py
+# with --manifest-path tools/ropey-visibility-check/Cargo.toml and this config.

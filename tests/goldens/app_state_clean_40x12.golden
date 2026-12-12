@@ -1,0 +1,134 @@
+editxr-golden-frame v1
+width=40
+height=12
+cursor=0,0
+width_policy=narrow
+capabilities=none
+
+## cells
+r=0 c=0 g="T" w=1 fg=indexed(39) bg=default mods=b--u---- target=source
+r=0 c=1 g="i" w=1 fg=indexed(39) bg=default mods=b--u---- target=source
+r=0 c=2 g="t" w=1 fg=indexed(39) bg=default mods=b--u---- target=source
+r=0 c=3 g="l" w=1 fg=indexed(39) bg=default mods=b--u---- target=source
+r=0 c=4 g="e" w=1 fg=indexed(39) bg=default mods=b--u---- target=source
+r=2 c=0 g="A" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=1 g=" " w=1 fg=default bg=default mods=-------- target=source
+r=2 c=2 g="p" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=3 g="a" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=4 g="r" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=5 g="a" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=6 g="g" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=7 g="r" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=8 g="a" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=9 g="p" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=10 g="h" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=11 g=" " w=1 fg=default bg=default mods=-------- target=source
+r=2 c=12 g="o" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=13 g="f" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=14 g=" " w=1 fg=default bg=default mods=-------- target=source
+r=2 c=15 g="p" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=16 g="l" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=17 g="a" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=18 g="i" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=19 g="n" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=20 g=" " w=1 fg=default bg=default mods=-------- target=source
+r=2 c=21 g="t" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=22 g="e" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=23 g="x" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=24 g="t" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=25 g="." w=1 fg=default bg=default mods=-------- target=source
+r=4 c=0 g="S" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=1 g="u" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=2 g="b" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=3 g="h" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=4 g="e" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=5 g="a" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=6 g="d" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=7 g="i" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=8 g="n" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=9 g="g" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=6 c=0 g="\u{2022}" w=1 fg=indexed(4) bg=default mods=-------- target=source
+r=6 c=1 g=" " w=1 fg=default bg=default mods=-------- target=source
+r=6 c=2 g="o" w=1 fg=default bg=default mods=-------- target=source
+r=6 c=3 g="n" w=1 fg=default bg=default mods=-------- target=source
+r=6 c=4 g="e" w=1 fg=default bg=default mods=-------- target=source
+r=7 c=0 g="\u{2022}" w=1 fg=indexed(4) bg=default mods=-------- target=source
+r=7 c=1 g=" " w=1 fg=default bg=default mods=-------- target=source
+r=7 c=2 g="t" w=1 fg=default bg=default mods=-------- target=source
+r=7 c=3 g="w" w=1 fg=default bg=default mods=-------- target=source
+r=7 c=4 g="o" w=1 fg=default bg=default mods=-------- target=source
+r=11 c=0 g="t" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=11 c=1 g="e" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=11 c=2 g="s" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=11 c=3 g="t" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=11 c=4 g="s" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=11 c=5 g="-" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=11 c=6 g="t" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=11 c=7 g="m" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=11 c=8 g="p" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=11 c=9 g="/" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=11 c=10 g="e" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=11 c=11 g="1" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=11 c=12 g="0" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=11 c=13 g="9" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=11 c=14 g="-" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=11 c=15 g="s" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=11 c=16 g="t" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=11 c=17 g="a" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=11 c=18 g="t" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=11 c=19 g="e" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=11 c=20 g="/" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=11 c=21 g="n" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=11 c=22 g="a" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=11 c=23 g="r" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=11 c=24 g="r" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=11 c=25 g="o" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=11 c=26 g="w" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=11 c=27 g="/" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=11 c=28 g="d" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=11 c=29 g="o" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=11 c=30 g="c" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=11 c=31 g="." w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=11 c=32 g="m" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=11 c=33 g="d" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=11 c=34 g=" " w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+r=11 c=35 g=" " w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+r=11 c=36 g=" " w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+r=11 c=37 g=" " w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+r=11 c=38 g=" " w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+r=11 c=39 g=" " w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+
+## picture (derived from the cells above; never parsed)
+|Title                                   |
+|                                        |
+|A paragraph of plain text.              |
+|                                        |
+|Subheading                              |
+|                                        |
+|• one                                   |
+|• two                                   |
+|                                        |
+|                                        |
+|                                        |
+|tests-tmp/e109-state/narrow/doc.md      |
+
+## legend
+mods slots, in order: b bold, d dim, i italic, u underline, l blink, r reverse,
+h hidden, s strikethrough; '-' means unset. Fixed width and fixed order, so a
+one-modifier change is a one-character change in one line.
+target: source (source text), synthetic (added by the projection), padding
+(blank, or the continuation column of a wide glyph) — spec §11.3, the
+discriminant only.
+fg/bg: default (no colour set — NOT black), indexed(N), rgb(R,G,B).
+width: columns occupied; 0 marks the continuation column of a wide glyph.
+width_policy: how the terminal treats East Asian Ambiguous width (§11.4
+l. 788). Cell occupancy is not a function of the text alone, so a golden
+without this is not reproducible.
+capabilities: an ordered, opaque token set. The harness compares it byte for
+byte and never interprets it; what a capability means is Wave 3's.
+The picture is DERIVED from the cell lines and is never parsed. One file
+character stands for one cell, with '>' for a wide glyph's continuation
+column. A multi-scalar grapheme is drawn as its grapheme and may therefore
+occupy more than one file character: the picture is allowed to be
+approximate, which is the only way a picture of a grapheme-to-cell mapping
+can be both readable and honest. Cells, not the picture, are the truth.

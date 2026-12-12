@@ -1,0 +1,1144 @@
+editxr-golden-frame v1
+width=80
+height=24
+cursor=none
+width_policy=narrow
+capabilities=none
+
+## cells
+r=0 c=0 g="T" w=1 fg=indexed(39) bg=default mods=b--u---- target=source
+r=0 c=1 g="i" w=1 fg=indexed(39) bg=default mods=b--u---- target=source
+r=0 c=2 g="t" w=1 fg=indexed(39) bg=default mods=b--u---- target=source
+r=0 c=3 g="l" w=1 fg=indexed(39) bg=default mods=b--u---- target=source
+r=0 c=4 g="e" w=1 fg=indexed(39) bg=default mods=b--u---- target=source
+r=2 c=0 g="A" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=1 g=" " w=1 fg=default bg=default mods=-------- target=source
+r=2 c=2 g="p" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=3 g="a" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=4 g="r" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=5 g="a" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=6 g="g" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=7 g="r" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=8 g="a" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=9 g="p" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=10 g="h" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=11 g=" " w=1 fg=default bg=default mods=-------- target=source
+r=2 c=12 g="o" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=13 g="f" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=14 g=" " w=1 fg=default bg=default mods=-------- target=source
+r=2 c=15 g="p" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=16 g="l" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=17 g="a" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=18 g="i" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=19 g="n" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=20 g=" " w=1 fg=default bg=default mods=-------- target=source
+r=2 c=21 g="t" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=22 g="e" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=23 g="x" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=24 g="t" w=1 fg=default bg=default mods=-------- target=source
+r=2 c=25 g="." w=1 fg=default bg=default mods=-------- target=source
+r=4 c=0 g="S" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=1 g="u" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=2 g="b" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=3 g="h" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=4 g="e" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=5 g="a" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=6 g="d" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=7 g="i" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=8 g="n" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=4 c=9 g="g" w=1 fg=indexed(105) bg=default mods=b------- target=source
+r=5 c=3 g="\u{2554}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=4 g="\u{2550}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=5 g="\u{2550}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=6 g="\u{2550}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=7 g="\u{2550}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=8 g="\u{2550}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=9 g="\u{2550}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=10 g="\u{2550}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=11 g="\u{2550}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=12 g="\u{2550}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=13 g="\u{2550}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=14 g="\u{2550}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=15 g="\u{2550}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=16 g="\u{2550}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=17 g="\u{2550}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=18 g="\u{2550}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=19 g="\u{2550}" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=5 c=20 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=21 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=22 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=23 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=24 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=25 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=26 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=27 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=28 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=29 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=30 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=31 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=32 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=33 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=34 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=35 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=36 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=37 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=38 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=39 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=40 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=41 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=42 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=43 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=44 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=45 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=46 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=47 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=48 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=49 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=50 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=51 g="\u{2550}" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=5 c=52 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=53 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=54 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=55 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=56 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=57 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=58 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=59 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=60 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=61 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=62 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=63 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=64 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=65 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=66 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=67 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=68 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=69 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=70 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=71 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=72 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=73 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=74 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=75 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=5 c=76 g="\u{2557}" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=0 g="\u{2022}" w=1 fg=indexed(4) bg=default mods=-------- target=source
+r=6 c=1 g=" " w=1 fg=default bg=default mods=-------- target=source
+r=6 c=2 g="o" w=1 fg=default bg=default mods=-------- target=source
+r=6 c=3 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=6 c=4 g=" " w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=6 c=5 g=" " w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=6 c=6 g="V" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=6 c=7 g="I" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=6 c=8 g="S" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=6 c=9 g="U" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=6 c=10 g="A" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=6 c=11 g="L" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=6 c=12 g=" " w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=6 c=13 g="C" w=1 fg=indexed(213) bg=indexed(235) mods=b------- target=source
+r=6 c=14 g="O" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=6 c=15 g="N" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=6 c=16 g="S" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=6 c=17 g="E" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=6 c=18 g="N" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=6 c=19 g="T" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=6 c=20 g=" " w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=6 c=21 g="P" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=6 c=22 g="R" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=6 c=23 g="E" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=6 c=24 g="V" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=6 c=25 g="I" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=6 c=26 g="E" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=6 c=27 g="W" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=6 c=28 g=":" w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=6 c=29 g=" " w=1 fg=indexed(177) bg=indexed(235) mods=b------- target=source
+r=6 c=30 g="t" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=31 g="a" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=32 g="b" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=33 g="l" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=34 g="e" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=35 g="_" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=36 g="c" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=37 g="o" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=38 g="n" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=39 g="v" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=40 g="e" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=41 g="r" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=42 g="t" w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=43 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=44 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=45 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=46 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=47 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=48 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=49 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=50 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=51 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=52 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=53 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=54 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=55 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=56 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=57 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=58 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=59 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=60 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=61 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=62 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=63 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=64 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=65 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=66 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=67 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=68 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=69 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=70 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=71 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=72 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=73 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=74 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=75 g=" " w=1 fg=indexed(141) bg=indexed(235) mods=b------- target=source
+r=6 c=76 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=7 c=0 g="\u{2022}" w=1 fg=indexed(4) bg=default mods=-------- target=source
+r=7 c=1 g=" " w=1 fg=default bg=default mods=-------- target=source
+r=7 c=2 g="t" w=1 fg=default bg=default mods=-------- target=source
+r=7 c=3 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=7 c=4 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=5 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=6 g="C" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=7 g="o" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=8 g="n" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=9 g="f" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=10 g="i" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=11 g="d" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=12 g="e" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=13 g="n" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=14 g="c" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=15 g="e" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=16 g=":" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=17 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=18 g="0" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=19 g="." w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=20 g="9" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=21 g="5" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=22 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=23 g="|" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=24 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=25 g="P" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=26 g="r" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=27 g="o" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=28 g="m" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=29 g="p" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=30 g="t" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=31 g=":" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=32 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=33 g="\"" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=34 g="c" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=35 g="o" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=36 g="n" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=37 g="v" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=38 g="e" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=39 g="r" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=40 g="t" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=41 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=42 g="t" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=43 g="o" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=44 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=45 g="t" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=46 g="a" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=47 g="b" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=48 g="l" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=49 g="e" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=50 g="\"" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=51 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=52 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=53 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=54 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=55 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=56 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=57 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=58 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=59 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=60 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=61 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=62 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=63 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=64 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=65 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=66 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=67 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=68 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=69 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=70 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=71 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=72 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=73 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=74 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=75 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=7 c=76 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=3 g="\u{2560}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=4 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=5 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=6 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=7 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=8 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=9 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=10 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=11 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=12 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=13 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=14 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=15 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=16 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=17 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=18 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=19 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=20 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=21 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=22 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=23 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=24 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=25 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=26 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=27 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=28 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=29 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=30 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=31 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=32 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=33 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=34 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=35 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=36 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=37 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=38 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=39 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=40 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=41 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=42 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=43 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=44 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=45 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=46 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=47 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=48 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=49 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=50 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=51 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=52 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=53 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=54 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=55 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=56 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=57 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=58 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=59 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=60 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=61 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=62 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=63 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=64 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=65 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=66 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=67 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=68 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=69 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=70 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=71 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=72 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=73 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=74 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=75 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=8 c=76 g="\u{2563}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=9 c=3 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=9 c=4 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=5 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=6 g="-" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=7 g="-" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=8 g="-" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=9 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=10 g="O" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=11 g="R" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=12 g="I" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=13 g="G" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=14 g="I" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=15 g="N" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=16 g="A" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=17 g="L" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=18 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=19 g="T" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=20 g="E" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=21 g="X" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=22 g="T" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=23 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=24 g="-" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=25 g="-" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=26 g="-" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=27 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=28 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=29 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=30 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=31 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=32 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=33 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=34 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=35 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=36 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=37 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=38 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=39 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=40 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=41 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=42 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=43 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=44 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=45 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=46 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=47 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=48 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=49 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=50 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=51 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=52 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=53 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=54 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=55 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=56 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=57 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=58 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=59 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=60 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=61 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=62 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=63 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=64 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=65 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=66 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=67 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=68 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=69 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=70 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=71 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=72 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=73 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=74 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=75 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=9 c=76 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=10 c=3 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=10 c=4 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=5 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=6 g="#" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=7 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=8 g="T" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=9 g="i" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=10 g="t" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=11 g="l" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=12 g="e" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=13 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=14 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=15 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=16 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=17 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=18 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=19 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=20 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=21 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=22 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=23 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=24 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=25 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=26 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=27 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=28 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=29 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=30 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=31 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=32 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=33 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=34 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=35 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=36 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=37 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=38 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=39 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=40 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=41 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=42 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=43 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=44 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=45 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=46 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=47 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=48 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=49 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=50 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=51 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=52 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=53 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=54 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=55 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=56 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=57 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=58 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=59 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=60 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=61 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=62 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=63 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=64 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=65 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=66 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=67 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=68 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=69 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=70 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=71 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=72 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=73 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=74 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=75 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=10 c=76 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=11 c=3 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=11 c=4 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=5 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=6 g="+" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=7 g="+" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=8 g="+" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=9 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=10 g="P" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=11 g="R" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=12 g="O" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=13 g="P" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=14 g="O" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=15 g="S" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=16 g="E" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=17 g="D" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=18 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=19 g="T" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=20 g="R" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=21 g="A" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=22 g="N" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=23 g="S" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=24 g="F" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=25 g="O" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=26 g="R" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=27 g="M" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=28 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=29 g="-" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=30 g="-" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=31 g="-" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=32 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=33 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=34 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=35 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=36 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=37 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=38 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=39 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=40 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=41 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=42 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=43 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=44 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=45 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=46 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=47 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=48 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=49 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=50 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=51 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=52 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=53 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=54 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=55 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=56 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=57 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=58 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=59 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=60 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=61 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=62 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=63 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=64 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=65 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=66 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=67 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=68 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=69 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=70 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=71 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=72 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=73 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=74 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=75 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=11 c=76 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=12 c=3 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=12 c=4 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=5 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=6 g="|" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=7 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=8 g="C" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=9 g="o" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=10 g="l" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=11 g="u" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=12 g="m" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=13 g="n" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=14 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=15 g="1" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=16 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=17 g="|" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=18 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=19 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=20 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=21 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=22 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=23 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=24 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=25 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=26 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=27 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=28 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=29 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=30 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=31 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=32 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=33 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=34 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=35 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=36 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=37 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=38 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=39 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=40 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=41 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=42 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=43 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=44 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=45 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=46 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=47 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=48 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=49 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=50 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=51 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=52 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=53 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=54 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=55 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=56 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=57 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=58 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=59 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=60 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=61 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=62 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=63 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=64 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=65 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=66 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=67 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=68 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=69 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=70 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=71 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=72 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=73 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=74 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=75 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=12 c=76 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=13 c=3 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=13 c=4 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=5 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=6 g="|" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=7 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=8 g=":" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=9 g="-" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=10 g="-" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=11 g="-" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=12 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=13 g="|" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=14 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=15 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=16 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=17 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=18 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=19 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=20 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=21 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=22 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=23 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=24 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=25 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=26 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=27 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=28 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=29 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=30 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=31 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=32 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=33 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=34 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=35 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=36 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=37 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=38 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=39 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=40 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=41 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=42 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=43 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=44 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=45 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=46 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=47 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=48 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=49 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=50 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=51 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=52 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=53 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=54 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=55 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=56 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=57 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=58 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=59 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=60 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=61 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=62 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=63 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=64 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=65 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=66 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=67 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=68 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=69 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=70 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=71 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=72 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=73 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=74 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=75 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=13 c=76 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=14 c=3 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=14 c=4 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=5 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=6 g="|" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=7 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=8 g="#" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=9 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=10 g="T" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=11 g="i" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=12 g="t" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=13 g="l" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=14 g="e" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=15 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=16 g="|" w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=17 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=18 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=19 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=20 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=21 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=22 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=23 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=24 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=25 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=26 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=27 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=28 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=29 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=30 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=31 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=32 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=33 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=34 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=35 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=36 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=37 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=38 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=39 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=40 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=41 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=42 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=43 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=44 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=45 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=46 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=47 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=48 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=49 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=50 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=51 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=52 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=53 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=54 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=55 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=56 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=57 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=58 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=59 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=60 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=61 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=62 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=63 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=64 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=65 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=66 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=67 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=68 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=69 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=70 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=71 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=72 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=73 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=74 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=75 g=" " w=1 fg=indexed(188) bg=indexed(235) mods=-------- target=source
+r=14 c=76 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=3 g="\u{2560}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=4 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=5 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=6 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=7 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=8 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=9 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=10 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=11 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=12 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=13 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=14 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=15 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=16 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=17 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=18 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=19 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=20 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=21 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=22 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=23 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=24 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=25 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=26 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=27 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=28 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=29 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=30 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=31 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=32 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=33 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=34 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=35 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=36 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=37 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=38 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=39 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=40 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=41 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=42 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=43 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=44 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=45 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=46 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=47 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=48 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=49 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=50 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=51 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=52 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=53 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=54 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=55 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=56 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=57 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=58 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=59 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=60 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=61 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=62 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=63 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=64 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=65 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=66 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=67 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=68 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=69 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=70 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=71 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=72 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=73 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=74 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=75 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=15 c=76 g="\u{2563}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=16 c=3 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=16 c=4 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=5 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=6 g="[" w=1 fg=indexed(229) bg=indexed(236) mods=b------- target=source
+r=16 c=7 g="Y" w=1 fg=indexed(229) bg=indexed(236) mods=b------- target=source
+r=16 c=8 g="]" w=1 fg=indexed(229) bg=indexed(236) mods=b------- target=source
+r=16 c=9 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=10 g="A" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=11 g="p" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=12 g="p" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=13 g="r" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=14 g="o" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=15 g="v" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=16 g="e" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=17 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=18 g="&" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=19 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=20 g="C" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=21 g="o" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=22 g="m" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=23 g="m" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=24 g="i" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=25 g="t" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=26 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=27 g="T" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=28 g="r" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=29 g="a" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=30 g="n" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=31 g="s" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=32 g="a" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=33 g="c" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=34 g="t" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=35 g="i" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=36 g="o" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=37 g="n" w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=38 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=39 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=40 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=41 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=42 g="[" w=1 fg=indexed(188) bg=indexed(236) mods=b------- target=source
+r=16 c=43 g="N" w=1 fg=indexed(188) bg=indexed(236) mods=b------- target=source
+r=16 c=44 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=b------- target=source
+r=16 c=45 g="/" w=1 fg=indexed(188) bg=indexed(236) mods=b------- target=source
+r=16 c=46 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=b------- target=source
+r=16 c=47 g="E" w=1 fg=indexed(188) bg=indexed(236) mods=b------- target=source
+r=16 c=48 g="s" w=1 fg=indexed(188) bg=indexed(236) mods=b------- target=source
+r=16 c=49 g="c" w=1 fg=indexed(188) bg=indexed(236) mods=b------- target=source
+r=16 c=50 g="]" w=1 fg=indexed(188) bg=indexed(236) mods=b------- target=source
+r=16 c=51 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=52 g="R" w=1 fg=indexed(145) bg=indexed(236) mods=-------- target=source
+r=16 c=53 g="e" w=1 fg=indexed(145) bg=indexed(236) mods=-------- target=source
+r=16 c=54 g="j" w=1 fg=indexed(145) bg=indexed(236) mods=-------- target=source
+r=16 c=55 g="e" w=1 fg=indexed(145) bg=indexed(236) mods=-------- target=source
+r=16 c=56 g="c" w=1 fg=indexed(145) bg=indexed(236) mods=-------- target=source
+r=16 c=57 g="t" w=1 fg=indexed(145) bg=indexed(236) mods=-------- target=source
+r=16 c=58 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=59 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=60 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=61 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=62 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=63 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=64 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=65 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=66 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=67 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=68 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=69 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=70 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=71 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=72 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=73 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=74 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=75 g=" " w=1 fg=indexed(188) bg=indexed(236) mods=-------- target=source
+r=16 c=76 g="\u{2551}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=3 g="\u{255a}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=4 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=5 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=6 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=7 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=8 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=9 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=10 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=11 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=12 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=13 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=14 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=15 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=16 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=17 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=18 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=19 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=20 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=21 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=22 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=23 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=24 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=25 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=26 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=27 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=28 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=29 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=30 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=31 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=32 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=33 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=34 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=35 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=36 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=37 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=38 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=39 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=40 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=41 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=42 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=43 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=44 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=45 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=46 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=47 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=48 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=49 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=50 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=51 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=52 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=53 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=54 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=55 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=56 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=57 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=58 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=59 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=60 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=61 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=62 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=63 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=64 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=65 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=66 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=67 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=68 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=69 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=70 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=71 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=72 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=73 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=74 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=75 g="\u{2550}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=17 c=76 g="\u{255d}" w=1 fg=indexed(141) bg=indexed(235) mods=-------- target=source
+r=23 c=0 g="t" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=23 c=1 g="e" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=23 c=2 g="s" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=23 c=3 g="t" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=23 c=4 g="s" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=23 c=5 g="-" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=23 c=6 g="t" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=23 c=7 g="m" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=23 c=8 g="p" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=23 c=9 g="/" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=23 c=10 g="e" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=23 c=11 g="1" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=23 c=12 g="0" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=23 c=13 g="9" w=1 fg=indexed(213) bg=indexed(59) mods=-------- target=source
+r=23 c=14 g="-" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=15 g="s" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=16 g="t" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=17 g="a" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=18 g="t" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=19 g="e" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=20 g="/" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=21 g="c" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=22 g="o" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=23 g="n" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=24 g="s" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=25 g="e" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=26 g="n" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=27 g="t" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=28 g="-" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=29 g="p" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=30 g="r" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=31 g="e" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=32 g="v" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=33 g="i" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=34 g="e" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=35 g="w" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=36 g="/" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=37 g="d" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=38 g="o" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=39 g="c" w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=40 g="." w=1 fg=indexed(177) bg=indexed(59) mods=-------- target=source
+r=23 c=41 g="m" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=42 g="d" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=43 g=" " w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=44 g="|" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=45 g=" " w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=46 g="r" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=47 g="0" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=48 g=" " w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=49 g="|" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=50 g=" " w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=51 g="[" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=52 g="V" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=53 g="i" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=54 g="s" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=55 g="u" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=56 g="a" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=57 g="l" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=58 g=" " w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=59 g="C" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=60 g="o" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=61 g="n" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=62 g="s" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=63 g="e" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=64 g="n" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=65 g="t" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=66 g=" " w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=67 g="\u{2026}" w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=68 g=" " w=1 fg=indexed(141) bg=indexed(59) mods=-------- target=source
+r=23 c=69 g="L" w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+r=23 c=70 g="n" w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+r=23 c=71 g=" " w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+r=23 c=72 g="1" w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+r=23 c=73 g="," w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+r=23 c=74 g=" " w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+r=23 c=75 g="C" w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+r=23 c=76 g="o" w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+r=23 c=77 g="l" w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+r=23 c=78 g=" " w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+r=23 c=79 g="1" w=1 fg=indexed(105) bg=indexed(59) mods=-------- target=source
+
+## picture (derived from the cells above; never parsed)
+|Title                                                                           |
+|                                                                                |
+|A paragraph of plain text.                                                      |
+|                                                                                |
+|Subheading                                                                      |
+|   ╔════════════════════════════════════════════════════════════════════════╗   |
+|• o║  VISUAL CONSENT PREVIEW: table_convert                                 ║   |
+|• t║  Confidence: 0.95 | Prompt: "convert to table"                         ║   |
+|   ╠════════════════════════════════════════════════════════════════════════╣   |
+|   ║  --- ORIGINAL TEXT ---                                                 ║   |
+|   ║  # Title                                                               ║   |
+|   ║  +++ PROPOSED TRANSFORM ---                                            ║   |
+|   ║  | Column 1 |                                                          ║   |
+|   ║  | :--- |                                                              ║   |
+|   ║  | # Title |                                                           ║   |
+|   ╠════════════════════════════════════════════════════════════════════════╣   |
+|   ║  [Y] Approve & Commit Transaction    [N / Esc] Reject                  ║   |
+|   ╚════════════════════════════════════════════════════════════════════════╝   |
+|                                                                                |
+|                                                                                |
+|                                                                                |
+|                                                                                |
+|                                                                                |
+|tests-tmp/e109-state/consent-preview/doc.md | r0 | [Visual Consent … Ln 1, Col 1|
+
+## legend
+mods slots, in order: b bold, d dim, i italic, u underline, l blink, r reverse,
+h hidden, s strikethrough; '-' means unset. Fixed width and fixed order, so a
+one-modifier change is a one-character change in one line.
+target: source (source text), synthetic (added by the projection), padding
+(blank, or the continuation column of a wide glyph) — spec §11.3, the
+discriminant only.
+fg/bg: default (no colour set — NOT black), indexed(N), rgb(R,G,B).
+width: columns occupied; 0 marks the continuation column of a wide glyph.
+width_policy: how the terminal treats East Asian Ambiguous width (§11.4
+l. 788). Cell occupancy is not a function of the text alone, so a golden
+without this is not reproducible.
+capabilities: an ordered, opaque token set. The harness compares it byte for
+byte and never interprets it; what a capability means is Wave 3's.
+The picture is DERIVED from the cell lines and is never parsed. One file
+character stands for one cell, with '>' for a wide glyph's continuation
+column. A multi-scalar grapheme is drawn as its grapheme and may therefore
+occupy more than one file character: the picture is allowed to be
+approximate, which is the only way a picture of a grapheme-to-cell mapping
+can be both readable and honest. Cells, not the picture, are the truth.

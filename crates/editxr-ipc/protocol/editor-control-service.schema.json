@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mihender50/editxr/docs/protocol/editor-control-service.schema.json",
+  "title": "editxr EditorControlService 1.0",
+  "$defs": {
+    "WorkspaceId": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "StableBlockId": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "BufferRevision": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
+    "PageSize": { "type": "integer", "minimum": 1, "maximum": 500, "default": 100 },
+    "Cursor": { "type": "string", "maxLength": 1024 },
+    "Affinity": { "enum": ["before", "after"] },
+    "AnchorRef": {
+      "type": "object",
+      "required": ["anchor_id", "affinity"],
+      "additionalProperties": false,
+      "properties": {
+        "anchor_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "affinity": { "$ref": "#/$defs/Affinity" }
+      }
+    },
+    "BlockKind": {
+      "enum": ["paragraph", "heading1", "heading2", "heading3", "heading4", "heading5", "heading6", "code_fence", "block_quote", "list_item", "table"]
+    },
+    "EditOperation": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["op", "at", "text"],
+          "properties": { "op": { "const": "insert_text" }, "at": { "$ref": "#/$defs/AnchorRef" }, "text": { "type": "string" } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "start", "end"],
+          "properties": { "op": { "const": "delete_range" }, "start": { "$ref": "#/$defs/AnchorRef" }, "end": { "$ref": "#/$defs/AnchorRef" } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "start", "end", "text"],
+          "properties": { "op": { "const": "replace_range" }, "start": { "$ref": "#/$defs/AnchorRef" }, "end": { "$ref": "#/$defs/AnchorRef" }, "text": { "type": "string" } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "block_id", "kind"],
+          "properties": { "op": { "const": "set_block_kind" }, "block_id": { "$ref": "#/$defs/StableBlockId" }, "kind": { "$ref": "#/$defs/BlockKind" } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "relation", "block_id", "markdown"],
+          "properties": { "op": { "const": "insert_block" }, "relation": { "enum": ["before", "after"] }, "block_id": { "$ref": "#/$defs/StableBlockId" }, "markdown": { "type": "string" } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "block_id"],
+          "properties": { "op": { "const": "delete_block" }, "block_id": { "$ref": "#/$defs/StableBlockId" } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "table_id", "after_row"],
+          "properties": { "op": { "const": "table_insert_row" }, "table_id": { "$ref": "#/$defs/StableBlockId" }, "after_row": { "type": "integer", "minimum": 0 } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "table_id", "row"],
+          "properties": { "op": { "const": "table_delete_row" }, "table_id": { "$ref": "#/$defs/StableBlockId" }, "row": { "type": "integer", "minimum": 0 } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "table_id", "after_column"],
+          "properties": { "op": { "const": "table_insert_column" }, "table_id": { "$ref": "#/$defs/StableBlockId" }, "after_column": { "type": "integer", "minimum": 0 } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "table_id", "column"],
+          "properties": { "op": { "const": "table_delete_column" }, "table_id": { "$ref": "#/$defs/StableBlockId" }, "column": { "type": "integer", "minimum": 0 } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "table_id", "row", "column", "content"],
+          "properties": { "op": { "const": "table_set_cell" }, "table_id": { "$ref": "#/$defs/StableBlockId" }, "row": { "type": "integer", "minimum": 0 }, "column": { "type": "integer", "minimum": 0 }, "content": { "type": "string" } } }
+      ]
+    },
+    "MutationRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspace_id", "expected_revision", "operations"],
+      "properties": {
+        "workspace_id": { "$ref": "#/$defs/WorkspaceId" },
+        "expected_revision": { "$ref": "#/$defs/BufferRevision" },
+        "operations": { "type": "array", "minItems": 1, "maxItems": 256, "items": { "$ref": "#/$defs/EditOperation" } }
+      }
+    },
+    "MutationResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspace_id", "previous_revision", "revision", "transaction_id", "changed_blocks"],
+      "properties": {
+        "workspace_id": { "$ref": "#/$defs/WorkspaceId" },
+        "previous_revision": { "$ref": "#/$defs/BufferRevision" },
+        "revision": { "$ref": "#/$defs/BufferRevision" },
+        "transaction_id": { "type": "string", "minLength": 1 },
+        "changed_blocks": { "type": "array", "items": { "$ref": "#/$defs/StableBlockId" } }
+      }
+    }
+  },
+  "limits": {
+    "max_request_payload_bytes": 1048576,
+    "max_unpaged_response_bytes": 4194304,
+    "max_operations_per_request": 256
+  }
+}

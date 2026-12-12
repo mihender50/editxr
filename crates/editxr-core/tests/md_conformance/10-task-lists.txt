@@ -1,0 +1,7 @@
+anchor
+@any	☐ todo	• ☐ todo
+@any	☑ done	• ☑ done
+@any	☑ Done caps	• ☑ Done caps
+@any	☐ star task	• ☐ star task
+1. ☐ ordered task
+• [y] not a task

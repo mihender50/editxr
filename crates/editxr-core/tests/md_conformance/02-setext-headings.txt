@@ -1,0 +1,7 @@
+anchor
+
+Setext One
+@rule-or-empty
+
+Setext Two
+@rule-or-empty

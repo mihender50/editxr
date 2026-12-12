@@ -1,0 +1,27 @@
+[package]
+name = "editxr-fs"
+description = "Safe atomic file saves, identity tracking, advisory watcher, and crash recovery for editxr"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["filesystem", "atomic-save", "recovery", "editor"]
+categories = ["filesystem", "text-editors"]
+include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[lints]
+workspace = true
+
+[dependencies]
+editxr-core.workspace = true
+# The encoding vocabulary - DocumentRope, EncodingPolicy, LineEndingPolicy,
+# SourceRejection - lives here, and this crate calls it rather than restating
+# it. Allowed by docs/architecture/dependency-direction.toml:
+# [crates.editxr-fs] allowed = ["editxr-core", "editxr-document"].
+editxr-document.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

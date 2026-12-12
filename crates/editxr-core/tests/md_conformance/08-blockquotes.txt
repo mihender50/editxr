@@ -1,0 +1,11 @@
+anchor
+@bar quote one
+@bar quote two
+
+@bar outer
+@bar inner
+@bar no space
+@bar bold in quote
+@bar • item in quote
+@bar lazy start
+@bar lazy continuation

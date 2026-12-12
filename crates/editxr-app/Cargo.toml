@@ -1,0 +1,76 @@
+[package]
+name = "editxr"
+description = "Source-canonical terminal Markdown editor with rich projection, safe atomic saves, MCP agent control, and loopback browser editing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
+keywords = ["markdown", "editor", "tui", "terminal", "mcp"]
+categories = ["text-editors", "command-line-utilities"]
+include = ["/src/**/*.rs", "/Cargo.toml", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[lib]
+name = "editxr_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "editxr"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+editxr-core.workspace = true
+editxr-document.workspace = true
+editxr-terminal.workspace = true
+editxr-ipc.workspace = true
+editxr-fs.workspace = true
+editxr-diagram.workspace = true
+editxr-imagegen.workspace = true
+editxr-web.workspace = true
+zeroize.workspace = true
+
+# Job-control signals, so a stop/resume does not leave the reader looking at a
+# screen the renderer believes it painted. Unix only: SIGTSTP and SIGCONT do not
+# exist on Windows and signal-hook does not offer them there, so the whole
+# wiring is `cfg(unix)` and the Windows leg of CI is its positive control.
+#
+# NOT a new crate in the tree. `crossterm 0.29.0` already depends on
+# signal-hook 0.3.18 (Cargo.lock: crossterm's dependency list, and signal-hook's
+# own entry) for SIGWINCH, together with signal-hook-mio and
+# signal-hook-registry. This promotes an existing transitive dependency to a
+# direct one: no new third-party code, no new licence obligation, and nothing to
+# download that the lock did not already pin. License: Apache-2.0/MIT.
+#
+# Only `flag::register` and `low_level` are used, so the installed handler does
+# no I/O -- it stores into an AtomicBool and returns, which is what makes it
+# async-signal-safe. Every terminal transition happens on the main thread, on
+# the event loop's next tick.
+[target.'cfg(unix)'.dependencies]
+signal-hook.workspace = true
+libc.workspace = true
+rustix.workspace = true
+nix.workspace = true
+
+[dev-dependencies]
+# Golden-frame harness. Dev-only: `[dev] allowed_anywhere` in
+# docs/architecture/dependency-direction.toml permits it anywhere, and no
+# production crate gains a dependency.
+editxr-testkit.workspace = true
+# Dev-only, and only so one test can build a real `crossterm::event::Event`
+# and push it through `editxr_terminal::decode_event` into `EditorApp`.
+#
+# That seam is where "capital letters do not insert" lived: `handle_key` takes
+# an ALREADY-canonicalised name, so every app test that types "X" passes
+# whether or not the terminal would ever produce "X". A test on either side
+# alone cannot see the defect; only one that crosses the boundary can.
+#
+# No production crate gains a dependency: `editxr-app` already depends on
+# `editxr-terminal`, which depends on crossterm, so this adds no new edge to
+# the build graph and none at all to dependency-direction.toml, which governs
+# intra-workspace edges.
+crossterm.workspace = true

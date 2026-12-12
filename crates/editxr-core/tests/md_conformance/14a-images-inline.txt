@@ -1,0 +1,3 @@
+anchor
+inline alt text mid
+inline sized tail

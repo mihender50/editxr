@@ -1,0 +1,22 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "inlineData": {
+              "mimeType": "image/jpeg",
+              "data": "/9j/4AAEAAD/wAARCAABAAEDASIAAhEBAxEB/9k="
+            }
+          }
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "totalTokenCount": 500
+  },
+  "modelVersion": "gemini-nano-banana-2.1"
+}

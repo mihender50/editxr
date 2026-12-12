@@ -1,0 +1,21 @@
+{
+  "application": [
+    { "code": 1001, "symbol": "REVISION_CONFLICT" },
+    { "code": 1002, "symbol": "WORKSPACE_MISMATCH" },
+    { "code": 1003, "symbol": "CAPABILITY_DENIED" },
+    { "code": 1004, "symbol": "INVALID_ANCHOR" },
+    { "code": 1005, "symbol": "CONFLICT_MODAL_ACTIVE" },
+    { "code": 1006, "symbol": "RESOURCE_LIMIT" },
+    { "code": 1007, "symbol": "READ_ONLY" },
+    { "code": 1008, "symbol": "PROTOCOL_VERSION_UNSUPPORTED" },
+    { "code": 1009, "symbol": "PROPOSAL_INVALIDATED" },
+    { "code": 1010, "symbol": "AGENT_MUTATIONS_STOPPED" }
+  ],
+  "json_rpc": [
+    { "code": -32700, "symbol": "PARSE_ERROR" },
+    { "code": -32600, "symbol": "INVALID_REQUEST" },
+    { "code": -32601, "symbol": "METHOD_NOT_FOUND" },
+    { "code": -32602, "symbol": "INVALID_PARAMS" },
+    { "code": -32603, "symbol": "INTERNAL_ERROR" }
+  ]
+}

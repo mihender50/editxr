@@ -1,0 +1,11 @@
+anchor
+italic star
+italic underscore
+bold star
+bold underscore
+bold italic
+bold and italic
+a b c d e
+snake_case_name
+2 * 3 * 4
+**unclosed bold

@@ -1,0 +1,12 @@
+anchor
+inline
+titled
+bold link
+ref link and collapsed and 1
+https://auto.example.org
+bare https://bare.example.org here
+[not a link] and [x]: y
+
+
+
+end

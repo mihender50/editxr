@@ -1,0 +1,22 @@
+[package]
+name = "editxr-document"
+description = "Canonical source rope, revisions, stable anchors, and semantic transactions for editxr"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["markdown", "rope", "editor", "text", "undo"]
+categories = ["text-editors", "text-processing"]
+include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[dependencies]
+ropey.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

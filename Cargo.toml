@@ -1,0 +1,93 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+# cargo-fuzz crate (issue #249). Its own workspace root, built only on nightly.
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.86"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/mihender50/editxr"
+homepage = "https://editxr.dev"
+
+# Every crate opts into these with `[lints] workspace = true`.
+# Clippy warning policy (spec §34): warnings are errors in CI.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+
+# Intra-workspace dependencies. Adding an *external* dependency requires an
+# ADR or dependency-review record (spec §30) and must be pinned here.
+[workspace.dependencies]
+# External. ADR-001 (Accepted) + docs/dependencies/DEP-001-ropey.md.
+# default-features = false drops `unicode_lines`, whose extra line breaks
+# (U+0085/000B/000C/2028/2029) desynchronise rope rows from Tree-sitter rows.
+ropey = { version = "=1.6.1", default-features = false, features = ["simd"] }
+# External, dev only. docs/dependencies/DEP-002-proptest.md.
+proptest = { version = "=1.11.0", default-features = false, features = ["std", "bit-set"] }
+# External. ADR-006 (Accepted): extended grapheme boundaries in projection.
+unicode-segmentation = "=1.13.3"
+# External. docs/dependencies/DEP-004-crossterm.md.
+# `windows` is crossterm's own feature name for its Windows backend
+# (crossterm-0.29.0/Cargo.toml: `windows = ["dep:winapi", "dep:crossterm_winapi"]`,
+# part of its `default` set). Both dependencies it toggles live under
+# crossterm's own `[target.'cfg(windows)'.dependencies]`, so enabling this
+# feature is a no-op on Linux/macOS: there is no cfg(windows) target to
+# satisfy, so nothing extra is compiled there. No target-conditional
+# declaration is needed on our side for that reason.
+crossterm = { version = "=0.29.0", default-features = false, features = ["events", "windows", "bracketed-paste"] }
+# External, unix only. docs/dependencies/DEP-006-signal-hook.md.
+# Exact pin: the same version crossterm already locks for SIGWINCH.
+signal-hook = { version = "=0.3.18", default-features = false }
+# Existing locked transitive dependency; safe in-process Unix signal delivery.
+# docs/dependencies/DEP-011-rustix-signal-forwarding.md.
+rustix = { version = "=1.1.6", default-features = false, features = ["process", "std", "termios"] }
+# External, Unix only. DEP-012: scoped SIGTTOU masking for terminal hand-back.
+nix = { version = "=0.30.1", default-features = false, features = ["signal"] }
+# Existing locked transitive dependency; Unix nonblocking file-open constants.
+# docs/dependencies/DEP-009-libc-conflict-reads.md.
+libc = "=0.2.189"
+
+# External, ADR-471 / docs/dependencies/DEP-010-image-generation-stack.md.
+# Credential, HTTPS, JSON and encoding surface of `editxr-imagegen` only.
+keyring = { version = "=3.6.3", default-features = false, features = ["apple-native", "windows-native", "linux-native"] }
+rpassword = "=7.5.4"
+secrecy = "=0.10.3"
+zeroize = "=1.9.1"
+sha2 = "=0.11.0"
+base64 = "=0.23.1"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+ureq = { version = "=3.4.2", default-features = false, features = ["rustls"] }
+
+# External. ADR-042 / docs/dependencies/DEP-013-tungstenite.md (F-060, #1248, OQ-1 A).
+# WebSocket framing and RFC 6455 opening-handshake key derivation for `editxr-web`
+# only; the HTTP/1.1 reader is hand-written over std::net. No TLS, no async runtime.
+tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
+
+editxr-core = { version = "0.1.0", path = "crates/editxr-core" }
+editxr-document = { version = "0.1.0", path = "crates/editxr-document" }
+editxr-projection = { version = "0.1.0", path = "crates/editxr-projection" }
+editxr-terminal = { version = "0.1.0", path = "crates/editxr-terminal" }
+editxr-ipc = { version = "0.1.0", path = "crates/editxr-ipc" }
+editxr-fs = { version = "0.1.0", path = "crates/editxr-fs" }
+editxr-diagram = { version = "0.1.0", path = "crates/editxr-diagram" }
+# Dev-only (`publish = false`): kept path-only so `cargo package` strips it from
+# `editxr`'s normalized Cargo.toml instead of referencing an unpublished crate.
+editxr-testkit = { path = "crates/editxr-testkit" }
+editxr-imagegen = { version = "0.1.0", path = "crates/editxr-imagegen" }
+editxr-web = { version = "0.1.0", path = "crates/editxr-web" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

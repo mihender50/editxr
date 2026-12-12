@@ -1,0 +1,15 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "blocked"
+          }
+        ]
+      },
+      "finishReason": "IMAGE_SAFETY",
+      "index": 0
+    }
+  ]
+}

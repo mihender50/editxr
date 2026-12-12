@@ -1,0 +1,20 @@
+[package]
+name = "editxr-projection"
+description = "Viewport-only rich Markdown projection and Unicode grapheme coordinate mapping for editxr"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["markdown", "unicode", "grapheme", "editor", "tui"]
+categories = ["text-processing", "text-editors"]
+include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[lints]
+workspace = true
+
+[dependencies]
+editxr-document.workspace = true
+unicode-segmentation.workspace = true

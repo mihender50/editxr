@@ -1,0 +1,20 @@
+[package]
+name = "editxr-core"
+description = "Single-writer editor core, pure reducer, typed effects, and Markdown projection engine for editxr"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["markdown", "editor", "reducer", "tui"]
+categories = ["text-editors", "text-processing"]
+include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[lints]
+workspace = true
+
+[dependencies]
+editxr-document.workspace = true
+editxr-projection.workspace = true

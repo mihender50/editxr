@@ -1,0 +1,12 @@
+/target
+/crates/*/target
+/fuzz/target
+/fuzz/artifacts
+/fuzz/corpus/**/crash-*
+*.profraw
+*.profdata
+.DS_Store
+__pycache__/
+
+# Fixture written by the #109 golden test; the golden itself is committed.
+/crates/editxr-app/tests-tmp/

@@ -1,0 +1,5 @@
+# Pinned 2026-10-07 (EX-258, editxr#258). Was channel = "stable".
+# Workspace MSRV is 1.86 per ADR-258 (2026-10-13); this toolchain stays pinned at 1.97.0.
+[toolchain]
+channel = "1.97.0"
+components = ["rustfmt", "clippy"]

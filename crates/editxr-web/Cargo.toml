@@ -1,0 +1,27 @@
+[package]
+name = "editxr-web"
+description = "Opt-in loopback browser editing listener, ephemeral session service, and WebSocket collab adapter for editxr"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["markdown", "editor", "websocket", "browser"]
+categories = ["web-programming", "text-editors"]
+include = ["/src/**/*.rs", "/assets/*", "/Cargo.toml", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+editxr-core.workspace = true
+editxr-document.workspace = true
+editxr-ipc.workspace = true
+tungstenite.workspace = true
+zeroize.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["net", "process"] }

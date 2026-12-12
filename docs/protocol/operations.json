@@ -1,0 +1,18 @@
+{
+  "protocol_version": "1.0",
+  "operations": [
+    { "name": "editor_info", "mutation": false, "capability": "read_document", "revision_field": null, "result": "editor/workspace/document/revision/capabilities" },
+    { "name": "document_outline", "mutation": false, "capability": "read_structure", "revision_field": null, "result": "paged heading/block summary + revision" },
+    { "name": "document_get_block", "mutation": false, "capability": "read_document", "revision_field": null, "result": "source/semantic representation + revision" },
+    { "name": "document_get_neighborhood", "mutation": false, "capability": "read_document", "revision_field": null, "result": "bounded neighborhood + truncation metadata + revision" },
+    { "name": "document_get_range", "mutation": false, "capability": "read_document", "revision_field": null, "result": "bounded source + revision" },
+    { "name": "document_changes_since", "mutation": false, "capability": "read_structure", "revision_field": "since_revision", "result": "changed/invalidated block IDs + current revision" },
+    { "name": "document_validate", "mutation": false, "capability": "read_diagnostics", "revision_field": null, "result": "bounded diagnostics + revision" },
+    { "name": "editor_focus_block", "mutation": false, "capability": "navigate_editor", "revision_field": null, "result": "viewport/cursor result", "note": "no source mutation" },
+    { "name": "editor_jump_to_heading", "mutation": false, "capability": "navigate_editor", "revision_field": null, "result": "resolved block/viewport", "note": "no source mutation" },
+    { "name": "document_apply_transaction", "mutation": true, "capability": "apply_transaction", "revision_field": "expected_revision", "result": "transaction ID + previous/new revision + changed blocks" },
+    { "name": "document_propose_transaction", "mutation": false, "capability": "propose_transaction", "revision_field": "expected_revision", "result": "proposal ID + validation state", "note": "no source mutation until accepted" },
+    { "name": "document_dispatch_intent", "mutation": false, "capability": "read_document", "revision_field": null, "result": "target operation + confidence + proposed structural transform", "note": "no source mutation; the transform is a proposal" },
+    { "name": "git_status", "mutation": false, "capability": "read_git_state", "revision_field": null, "result": "local Git/worktree state" }
+  ]
+}

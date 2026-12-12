@@ -1,0 +1,7 @@
+{
+  "promptFeedback": {
+    "blockReason": "IMAGE_SAFETY",
+    "blockReasonMessage": "blocked by safety filters"
+  },
+  "candidates": []
+}

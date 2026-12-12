@@ -1,0 +1,20 @@
+[package]
+name = "editxr-ipc"
+description = "Local JSON-RPC 2.0 socket IPC and native Model Context Protocol (MCP) server adapters for editxr"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["mcp", "json-rpc", "ipc", "editor", "markdown"]
+categories = ["network-programming", "development-tools"]
+include = ["/src/**/*.rs", "/protocol/*.json", "/Cargo.toml", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[lints]
+workspace = true
+
+[dependencies]
+editxr-core.workspace = true
+editxr-document.workspace = true

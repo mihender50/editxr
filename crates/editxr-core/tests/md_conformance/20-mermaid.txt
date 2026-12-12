@@ -1,0 +1,6 @@
+anchor
+@any		mermaid
+graph LR
+  A --> B
+
+end

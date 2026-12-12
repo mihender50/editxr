@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  rust:
+    name: fmt / clippy / test / release build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest","macos-latest"]') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: cargo test
+        run: cargo test --workspace
+      - name: upload golden .actual files for review when tests fail
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: goldens-actual-${{ matrix.os }}
+          path: tests/goldens/**/*.actual
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: cargo build release
+        run: cargo build --workspace --release
+      - name: verify release binary version
+        run: ./target/release/editxr --version
+      - name: run examples against release binary
+        run: |
+          python3 -B examples/run_examples.py --selftest
+          python3 -B examples/run_examples.py --binary ./target/release/editxr
+
+  msrv-build:
+    name: MSRV build (Rust 1.86.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: "1.86.0"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.86.0
+      - uses: Swatinem/rust-cache@v2
+      - name: prove rustc resolves to 1.86.0
+        run: rustc --version | grep -F "rustc 1.86.0 "
+      - run: cargo build --workspace --locked
+      - run: cargo check --workspace --all-targets --locked
+
+  deny:
+    name: dependency / license check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check

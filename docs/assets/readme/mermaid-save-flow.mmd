@@ -1,0 +1,34 @@
+flowchart TD
+    %% editxr save flow: what happens between Ctrl+S and "Saved"
+    %% (top-down; the dashed arrow is the retry loop back to editing)
+
+    %% nodes
+    Start([Start])
+    Edit[Edit buffer]
+    Save{Identity ok?}
+
+    Write[Write file]
+    Verify[Verify]
+    Done([Done])
+
+    Conflict[Conflict prompt]
+    Reload[Reload from disk]
+
+    %% happy path: edit, check identity, write, verify
+    Start --> Edit --> Save
+
+    Save -->|yes| Write
+    Write --> Verify
+    Verify --> Done
+
+
+    %% the file changed under us
+    Save -->|no| Conflict
+    Conflict --> Reload
+    Reload --> Edit
+
+    %% the worker owns the disk work
+    subgraph Worker[Save worker]
+        Write
+        Verify
+    end

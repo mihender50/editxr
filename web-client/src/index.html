@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csp-nonce" content="__CSP_NONCE__">
+  <title>editxr — Live Document</title>
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#editor">Skip to editor</a>
+  <header class="topbar">
+    <h1 class="brand">editxr</h1>
+    <div class="toolbar" role="toolbar" aria-label="Document commands">
+      <button id="btn-undo" type="button" class="cmd-btn" aria-label="Undo">Undo</button>
+      <button id="btn-redo" type="button" class="cmd-btn" aria-label="Redo">Redo</button>
+      <button id="btn-save" type="button" class="cmd-btn" aria-label="Save">Save</button>
+    </div>
+    <div id="connection-status" class="status-badge" role="status" aria-live="polite" aria-label="Connection status" tabindex="0">Connecting...</div>
+  </header>
+
+  <div id="readonly-notice" class="notice" role="status" aria-live="assertive" aria-label="Read-only notice" tabindex="0" hidden></div>
+
+  <section id="unsent-panel" class="unsent-panel" aria-label="Unsent text" hidden>
+    <div class="unsent-header">
+      <h2 id="unsent-heading" class="unsent-title">Unsent text</h2>
+      <span id="unsent-reason" class="unsent-reason" role="status" aria-live="polite" aria-label="Refusal reason"></span>
+      <button id="btn-dismiss-unsent" type="button" class="cmd-btn" aria-label="Dismiss unsent text">Dismiss</button>
+    </div>
+    <textarea id="unsent-text" class="unsent-textarea" readonly aria-label="Unsent text" aria-describedby="unsent-reason" rows="6"></textarea>
+  </section>
+
+  <main class="editor-shell" aria-label="Document editor">
+    <div id="editor" class="editor-mount"></div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "resources": [
+    "editxr://editor",
+    "editxr://document",
+    "editxr://document/outline",
+    "editxr://document/block/{stable_block_id}",
+    "editxr://document/selection",
+    "editxr://git/status",
+    "editxr://diagnostics"
+  ],
+  "rule": "Every document-derived resource includes workspace_id and revision."
+}
