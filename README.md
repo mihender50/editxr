@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/readme/editxr-banner.jpg" alt="editxr: Markdown in the terminal. People and agents, one writer." width="100%">
+  <img src="https://github.com/mihender50/editxr/raw/main/docs/assets/readme/editxr-banner.jpg" alt="editxr: Markdown in the terminal. People and agents, one writer." width="100%">
 </p>
 
 # editxr
@@ -27,22 +27,22 @@ checked against the real binary.
 
 ## What it looks like
 
-![An editing session](docs/assets/readme/editing-session.gif)
+![An editing session](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/editing-session.gif)
 
 *Open a file, move, type, save with Ctrl+S, undo with Ctrl+Z. Ctrl+Q on unsaved
 work raises a Save / Discard / Cancel prompt instead of exiting.*
 
-![Rendered view, raw source toggle, caret reveal and the command palette](docs/assets/readme/views-and-palette.gif)
+![Rendered view, raw source toggle, caret reveal and the command palette](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/views-and-palette.gif)
 
 *The rendered view, Ctrl+R for raw source and back, the caret line showing its
 own `##`, and the command palette on Ctrl+P.*
 
 | | |
 |---|---|
-| ![Rendered projection](docs/assets/readme/rendered-view.png) | ![Raw source after Ctrl+R](docs/assets/readme/raw-source.png) |
+| ![Rendered projection](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/rendered-view.png) | ![Raw source after Ctrl+R](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/raw-source.png) |
 | *Rendered: markers hidden, table aligned and ruled, code fence shaded.* | *Raw: the same bytes as on disk.* |
 
-![Mermaid block drawn by the built-in text preview](docs/assets/readme/mermaid-preview.png)
+![Mermaid block drawn by the built-in text preview](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/mermaid-preview.png)
 
 Every terminal screenshot and GIF here and in
 [`docs/SCREENSHOTS.md`](docs/SCREENSHOTS.md) comes from the release binary
@@ -121,9 +121,9 @@ Each item names the palette command or key that reaches it. Keys are in
 
 | | |
 |---|---|
-| ![Line-number gutter, YAML front matter and selection](docs/assets/readme/line-gutter-selection.png) | ![Context menu on a task list item](docs/assets/readme/context-menu.png) |
+| ![Line-number gutter, YAML front matter and selection](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/line-gutter-selection.png) | ![Context menu on a task list item](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/context-menu.png) |
 | *`Ctrl+T` line-number gutter, preserved YAML front matter, and active selection.* | *`Shift+F10` / right-click context menu on a checklist item.* |
-| ![Modal editing subset in Visual selection mode](docs/assets/readme/modal-editing.png) | ![Emacs-style subset running literal search](docs/assets/readme/emacs-editing.png) |
+| ![Modal editing subset in Visual selection mode](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/modal-editing.png) | ![Emacs-style subset running literal search](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/emacs-editing.png) |
 | *Opt-in modal subset (`Edit: Toggle modal editing subset`) in Visual mode.* | *Opt-in Emacs subset (`Edit: Toggle Emacs-style subset`) with `Alt+S` search.* |
 
 ### Tabs
@@ -140,7 +140,7 @@ choose, Esc or q to cancel. Also `File: Move Tab Left`, `Move Tab Right`,
 only if all of them are clean. If one has unsaved work, nothing closes and the
 status line names the first such tab. It needs two or more open tabs.
 
-![Multi-tab switcher with dirty and untitled tabs](docs/assets/readme/tab-switcher.png)
+![Multi-tab switcher with dirty and untitled tabs](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/tab-switcher.png)
 
 ### Diagrams
 
@@ -161,7 +161,7 @@ hunks. `Git: Blame Current Line` shows the commit, author, time and summary.
 
 | | |
 |---|---|
-| ![Ctrl+D read-only diff against HEAD](docs/assets/readme/git-diff-view.png) | ![Git: Blame Current Line overlay](docs/assets/readme/git-blame.png) |
+| ![Ctrl+D read-only diff against HEAD](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/git-diff-view.png) | ![Git: Blame Current Line overlay](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/git-blame.png) |
 | *`git:main` status bar and `Ctrl+D` read-only `HEAD` diff.* | *`Git: Blame Current Line` commit, author, and summary.* |
 
 ### Language server (LSP)
@@ -171,7 +171,7 @@ You get diagnostics (F8 and Shift+F8 to jump), hover (Ctrl+K or Alt+H), `LSP:
 Preview Definition` with a picker, and `LSP: Document Outline`. The client never
 edits the buffer. A workspace config cannot define the server command.
 
-![Read-only stdio LSP Document Outline symbol picker](docs/assets/readme/lsp-outline.png)
+![Read-only stdio LSP Document Outline symbol picker](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/lsp-outline.png)
 
 ### Export
 
@@ -180,7 +180,7 @@ prompt for a destination and write a new file only. Output is deterministic and
 offline: no child process, no network, no auto-open. Limits: 64 KiB of source,
 4096 lines and 64 pages.
 
-![Offline PDF export destination prompt](docs/assets/readme/export-pdf-prompt.png)
+![Offline PDF export destination prompt](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/export-pdf-prompt.png)
 
 ### Recovery and safety
 
@@ -210,7 +210,7 @@ offline: no child process, no network, no auto-open. Limits: 64 KiB of source,
 
 | | |
 |---|---|
-| ![Crash recovery prompt offering Recover, Discard or View Diff](docs/assets/readme/crash-recovery-modal.png) | ![External-change conflict modal](docs/assets/readme/conflict-modal.png) |
+| ![Crash recovery prompt offering Recover, Discard or View Diff](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/crash-recovery-modal.png) | ![External-change conflict modal](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/conflict-modal.png) |
 | *Crash recovery prompt (`R` Recover, `D` Discard, `V` View Diff).* | *Dirty-buffer external-change conflict prompt.* |
 
 ### Agents: IPC, MCP and integrations
@@ -263,10 +263,10 @@ The wire protocol is in [`docs/protocol/`](docs/protocol/README.md).
 
 | | |
 |---|---|
-| ![Proposals: Review Pending diff modal](docs/assets/readme/proposal-review-modal.png) | ![Help: Audit Trail overlay](docs/assets/readme/audit-trail.png) |
+| ![Proposals: Review Pending diff modal](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/proposal-review-modal.png) | ![Help: Audit Trail overlay](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/audit-trail.png) |
 | *`Proposals: Review Pending` diff preview (`a` accept, `r` reject).* | *`Help: Audit Trail` recording proposals and approvals without leaking secrets.* |
 
-![Help: Integration Doctor diagnostic report](docs/assets/readme/integration-doctor.png)
+![Help: Integration Doctor diagnostic report](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/integration-doctor.png)
 
 #### A2A (agent-to-agent)
 
@@ -312,7 +312,7 @@ opens a single-page CodeMirror 6 Markdown source editor embedded in the binary
   browser link` (clipboard), and `Web: End browser session` (closes the active
   socket and revokes its secret). See [`docs/trust-tiers.md`](docs/trust-tiers.md#browser-editing---web).
 
-![Loopback browser editing session with active client and one-time link modal](docs/assets/readme/browser-editing-web.png)
+![Loopback browser editing session with active client and one-time link modal](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/browser-editing-web.png)
 
 ### Image generation, with consent
 
@@ -339,7 +339,7 @@ no network, no key.
 
 | | |
 |---|---|
-| ![Inline PNG rendered directly in Kitty via the Kitty graphics protocol](docs/assets/readme/inline-image-kitty.png) | ![AI image generation consent preview defaulting to Deny](docs/assets/readme/image-consent-preview.png) |
+| ![Inline PNG rendered directly in Kitty via the Kitty graphics protocol](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/inline-image-kitty.png) | ![AI image generation consent preview defaulting to Deny](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/image-consent-preview.png) |
 | *Inline PNG rendered in Kitty via the Kitty graphics protocol.* | *`Generate image` consent preview naming service, prompt, and directory (`Deny` default).* |
 
 ### Memory limits
@@ -375,10 +375,10 @@ You meet them only at the edges:
 
 | | |
 |---|---|
-| ![Light theme on a matching warm-light Kitty background](docs/assets/readme/theme-light.png) | ![High-contrast theme on a pure black/white Kitty canvas](docs/assets/readme/theme-high-contrast.png) |
+| ![Light theme on a matching warm-light Kitty background](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/theme-light.png) | ![High-contrast theme on a pure black/white Kitty canvas](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/theme-high-contrast.png) |
 | *`theme = "light"` on a matching light terminal background.* | *`theme = "high_contrast"`.* |
 
-![NO_COLOR=1 accessible monochrome rendering](docs/assets/readme/theme-no-color.png)
+![NO_COLOR=1 accessible monochrome rendering](https://github.com/mihender50/editxr/raw/main/docs/assets/readme/theme-no-color.png)
 
 ## Configuration
 

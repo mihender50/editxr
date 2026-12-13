@@ -2,6 +2,8 @@
 
 Terminal capability detection, Kitty graphics and OSC 66 text-sizing integration, input decoding, and differential frame renderer for [`editxr`](https://editxr.dev).
 
+**Internal crate.** `editxr-terminal` is an internal crate of editxr, published only so that the `editxr` binary can be installed from crates.io. It carries no stability promise: its public API and its exact `=` dependency pins may change in any release, so depend on `editxr` rather than on this crate.
+
 - Homepage: <https://editxr.dev>
 - Repository: <https://github.com/mihender50/editxr>
 

@@ -316,3 +316,203 @@ fn embedded_ipc_protocol_schemas_match_canonical_docs_protocol_bytes() {
         );
     }
 }
+
+/// The nine library packages (every published package except the `editxr` binary package).
+fn library_crate_names() -> Vec<&'static str> {
+    EXPECTED_PUBLISHED
+        .iter()
+        .copied()
+        .filter(|name| *name != "editxr")
+        .collect()
+}
+
+/// Every image reference in a Markdown/HTML README: `![alt](url)` targets and `<img ... src="url">`.
+fn readme_image_urls(text: &str) -> Vec<String> {
+    let mut urls = Vec::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("![") {
+        let after = &rest[at + 2..];
+        match after.find("](") {
+            Some(close) => {
+                let target = &after[close + 2..];
+                let end = target.find(')').unwrap_or(target.len());
+                urls.push(target[..end].trim().to_owned());
+                rest = &target[end..];
+            }
+            None => break,
+        }
+    }
+    let mut rest = text;
+    while let Some(at) = rest.find("<img") {
+        let tag_rest = &rest[at..];
+        let tag_end = tag_rest.find('>').unwrap_or(tag_rest.len());
+        let tag = &tag_rest[..tag_end];
+        if let Some(src_at) = tag.find("src=\"") {
+            let value = &tag[src_at + 5..];
+            let end = value.find('"').unwrap_or(value.len());
+            urls.push(value[..end].to_owned());
+        }
+        rest = &tag_rest[tag_end..];
+    }
+    urls
+}
+
+// traceability: untraced - crates.io package README: the `editxr` package README is the root README copied in, so its images must resolve outside the repository tree (crates-preflight1 R2)
+#[test]
+fn editxr_package_readme_images_are_absolute_https_urls() {
+    // mutant: a relative image path (docs/assets/...) or an http:// URL anywhere in the root README fails this test.
+    let root = workspace_root();
+    let manifest = fs::read_to_string(root.join("crates/editxr-app/Cargo.toml"))
+        .expect("read editxr package manifest");
+    assert!(
+        manifest.contains("readme = \"../../README.md\""),
+        "the editxr package must still copy the root README in"
+    );
+    let readme = fs::read_to_string(root.join("README.md")).expect("read root README.md");
+    let urls = readme_image_urls(&readme);
+    assert!(
+        urls.len() >= 10,
+        "image scan found only {} images; the scanner or the README changed shape",
+        urls.len()
+    );
+    let bad: Vec<&String> = urls
+        .iter()
+        .filter(|url| !url.starts_with("https://"))
+        .collect();
+    assert!(
+        bad.is_empty(),
+        "root README images must be absolute https:// URLs so they render inside the crates.io package: {bad:?}"
+    );
+}
+
+// traceability: untraced - crates.io library READMEs: each says it is an internal crate with no stability promise (crates-preflight1 R4)
+#[test]
+fn library_crate_readmes_state_internal_crate_without_stability_promise() {
+    // mutant: dropping the internal-crate statement from any library README, or the no-stability wording, fails this test.
+    let root = workspace_root();
+    for name in library_crate_names() {
+        let readme = fs::read_to_string(root.join("crates").join(name).join("README.md"))
+            .unwrap_or_else(|e| panic!("{name}: README.md unreadable: {e}"));
+        let lower = readme.to_lowercase();
+        assert!(
+            lower.contains("internal crate of editxr"),
+            "{name}: README must state it is an internal crate of editxr"
+        );
+        assert!(
+            lower.contains("no stability promise"),
+            "{name}: README must state that it carries no stability promise"
+        );
+    }
+}
+
+// traceability: untraced - crates.io library dependency pins: every external dependency of the nine library crates stays an exact `=` pin (crates-preflight1 R3)
+#[test]
+fn library_crates_keep_exact_equals_dependency_pins() {
+    // mutant: loosening any external dependency of a library crate to a caret or range requirement fails this test.
+    let root = workspace_root();
+    let meta = load_cargo_metadata(&root);
+    let packages = meta
+        .get("packages")
+        .and_then(JsonValue::as_array)
+        .expect("packages array");
+    let workspace_names: BTreeSet<String> = packages
+        .iter()
+        .map(|p| field_str(p, "name", "<workspace>").to_owned())
+        .collect();
+    let libraries = library_crate_names();
+    let mut external_pins = 0;
+    for pkg in packages {
+        let name = field_str(pkg, "name", "<pkg>");
+        if !libraries.contains(&name) {
+            continue;
+        }
+        let deps = pkg
+            .get("dependencies")
+            .and_then(JsonValue::as_array)
+            .expect("dependencies array");
+        for dep in deps {
+            let dep_name = field_str(dep, "name", name);
+            if workspace_names.contains(dep_name) {
+                continue;
+            }
+            let req = field_str(dep, "req", name);
+            assert!(
+                req.starts_with('='),
+                "{name} -> {dep_name}: external dependency must stay an exact `=` pin (got {req:?})"
+            );
+            external_pins += 1;
+        }
+    }
+    assert!(
+        external_pins >= 15,
+        "only {external_pins} external pins seen; the check no longer covers the library crates"
+    );
+}
+
+const PUBLIC_REPO_URL: &str = "https://github.com/mihender50/editxr";
+
+/// Runs the real `scripts/public_export_scan.py` internal-string deny-list (the scan `public_export.py` runs before it
+/// publishes) over a candidate directory that holds only `README.md` with the given text. Returns (exit ok, stderr).
+fn deny_list_scan_of_readme(text: &str) -> (bool, String) {
+    let root = workspace_root();
+    let candidate =
+        std::env::temp_dir().join(format!("editxr-publish-scan-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&candidate);
+    fs::create_dir_all(&candidate).expect("create scan candidate dir");
+    fs::write(candidate.join("README.md"), text).expect("write candidate README");
+    let driver = "import sys\nfrom pathlib import Path\nsys.path.insert(0, sys.argv[1])\n\
+        import public_export_scan as S\n\
+        try:\n\
+        \x20   S.run_denylist_scan(Path(sys.argv[2]), repo_url=sys.argv[3], handles=S.collect_internal_handles(sys.argv[3]))\n\
+        except S.ScanRefusal as err:\n\
+        \x20   sys.stderr.write(str(err))\n\
+        \x20   sys.exit(2)\n";
+    let output = Command::new("python3")
+        .args(["-B", "-c", driver])
+        .arg(root.join("scripts"))
+        .arg(&candidate)
+        .arg(PUBLIC_REPO_URL)
+        .output()
+        .expect("run python3 for the public export deny-list scan");
+    let _ = fs::remove_dir_all(&candidate);
+    (
+        output.status.success(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+// traceability: untraced - public export: the README that is published must pass the real public_export_scan deny-list, so the post-merge export is not refused (crates-preflight1 R2, sentinel P1-1)
+#[test]
+fn root_readme_passes_the_real_public_export_deny_list() {
+    // mutant: pointing any README image back at raw.githubusercontent.com/<owner>/... leaves the repo owner handle outside the allowed repository URL and fails this test.
+    let root = workspace_root();
+    let readme = fs::read_to_string(root.join("README.md")).expect("read root README.md");
+    let (clean, stderr) = deny_list_scan_of_readme(&readme);
+    assert!(
+        clean,
+        "the real public export deny-list refuses the root README: {stderr}"
+    );
+
+    // Control: the scan is not vacuous. The same README with one image moved to the raw host must be refused for the owner handle.
+    let image_base = format!("{PUBLIC_REPO_URL}/raw/main/docs/assets/");
+    assert!(
+        readme.contains(&image_base),
+        "README images must use {image_base}<file> (one redirect on github.com, stripped by the export scan)"
+    );
+    // The owner comes from the repository URL constant, so this file never carries a bare handle the export scan would refuse.
+    let owner = PUBLIC_REPO_URL
+        .trim_start_matches("https://github.com/")
+        .split('/')
+        .next()
+        .expect("repository owner");
+    let raw_host = readme.replacen(
+        &image_base,
+        &format!("https://raw.githubusercontent.com/{owner}/editxr/main/docs/assets/"),
+        1,
+    );
+    let (clean, stderr) = deny_list_scan_of_readme(&raw_host);
+    assert!(
+        !clean && stderr.contains("deny-list:internal-handle"),
+        "control failed: a raw.githubusercontent.com image URL must trip deny-list:internal-handle (got clean={clean}, stderr={stderr:?})"
+    );
+}
