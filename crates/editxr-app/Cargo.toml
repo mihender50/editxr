@@ -37,7 +37,7 @@ zeroize.workspace = true
 # Job-control signals, so a stop/resume does not leave the reader looking at a
 # screen the renderer believes it painted. Unix only: SIGTSTP and SIGCONT do not
 # exist on Windows and signal-hook does not offer them there, so the whole
-# wiring is `cfg(unix)` and the Windows leg of CI is its positive control.
+# wiring is `cfg(unix)`. Windows is not built in CI, so nothing there runs it.
 #
 # NOT a new crate in the tree. `crossterm 0.29.0` already depends on
 # signal-hook 0.3.18 (Cargo.lock: crossterm's dependency list, and signal-hook's
