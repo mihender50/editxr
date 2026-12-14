@@ -270,6 +270,11 @@ impl EditorApp {
     /// that submitted their snapshots, including parked and queued saves.
     fn exchange_tab_driver(&mut self, other: &mut Self) {
         self.invalidate_placements();
+        // Soft wrap and the workspace root are session state, like the configuration: the outgoing active driver holds the
+        // resolved values, so the driver swapped in (a new, reopened or untitled tab starts from the default configuration
+        // and no workspace root; a parked tab may be stale) must take them over. The driver swapped out already has them.
+        let soft_wrap = self.soft_wrap;
+        let workspace_root = self.lsp_workspace_root.take();
         std::mem::swap(self, other);
         macro_rules! retain_app {
             ($($field:ident),+ $(,)?) => { $(std::mem::swap(&mut self.$field, &mut other.$field);)+ };
@@ -305,10 +310,16 @@ impl EditorApp {
         // The settings are app-wide: the parked driver mirrors the active
         // one, so a parked tab autosaves with the launch configuration.
         other.config = self.config.clone();
+        self.soft_wrap = soft_wrap;
+        other.lsp_workspace_root.clone_from(&workspace_root);
+        self.lsp_workspace_root = workspace_root;
         other.link_trust = self.link_trust;
         other.open_lsp.clone_from(&self.open_lsp);
         #[cfg(unix)]
         retain_app!(ipc, ipc_unavailable);
+        // links-file1: the session's explicit workspace root stays with the app, so a tab
+        // opened after launch keeps the containment root of the launch document.
+        retain_app!(file_link_workspace_root);
     }
 
     fn activate_tab(&mut self, target: usize) {

@@ -11,7 +11,7 @@
 //!   double-quoted string without escapes
 //! - one `[keybindings]` table of `"chord" = "action"` pairs
 //!
-//! Keys: `theme`, `tab_width`, `autosave_interval_secs`, `a2a_network_listener`,
+//! Keys: `theme`, `tab_width`, `soft_wrap` (`true` or `false`), `autosave_interval_secs`, `a2a_network_listener`,
 //! `allow_insecure_remote_agents`, `agent_binding` (`"local"` or
 //! `"remote:<addr>"`). Unknown keys are rejected, never silently ignored.
 //!
@@ -165,6 +165,7 @@ fn parse_setting(
     let already_present = match key {
         "theme" => layer.theme.is_some(),
         "tab_width" => layer.tab_width.is_some(),
+        "soft_wrap" => layer.soft_wrap.is_some(),
         "autosave_interval_secs" => layer.autosave_interval_secs.is_some(),
         "a2a_network_listener" => layer.a2a_network_listener.is_some(),
         "allow_insecure_remote_agents" => layer.allow_insecure_remote_agents.is_some(),
@@ -183,6 +184,7 @@ fn parse_setting(
             );
         }
         "tab_width" => layer.tab_width = Some(parse_uint(&field, value)?),
+        "soft_wrap" => layer.soft_wrap = Some(parse_bool(&field, value)?),
         "autosave_interval_secs" => layer.autosave_interval_secs = Some(parse_uint(&field, value)?),
         "a2a_network_listener" => {
             layer.a2a_network_listener = Some(parse_local_only_bool(&field, value)?);

@@ -2501,11 +2501,14 @@ fn aud_git_05_save_baseline_loads_off_the_input_thread() {
     assert!(calls.lock().unwrap().iter().all(|id| *id != me));
 }
 
-// AUD-GIT-06 (A6): an empty PATH entry must not run the repository's own ./git. Run ALONE: edits PATH.
+// AUD-GIT-06 (A6): an empty PATH entry must not run the repository's own ./git.
+// Holds ProcessEnvLock for its whole body so PATH/cwd edits are serialised and restored on drop.
 // traceability: untraced - #662 aud-git-fixes regression test, tracked by the slice spec, not a manifest requirement
+// mutant: remove `.filter(|dir| dir.is_absolute())` in `crates/editxr-core/src/git/mod.rs` `git_program()` so an empty PATH entry runs `./git`.
 #[cfg(unix)]
 #[test]
 fn aud_git_06_alone_empty_path_component_never_runs_repo_git() {
+    let mut env_lock = editxr_testkit::ProcessEnvLock::acquire();
     let tmp = TempDirGuard::new("aud-path");
     let (repo, file) = aud_repo(&tmp);
     let marker = tmp.path.join("aud-path.ran");
@@ -2516,13 +2519,10 @@ fn aud_git_06_alone_empty_path_component_never_runs_repo_git() {
     )
     .unwrap();
     let old = std::env::var("PATH").unwrap();
-    let cwd = std::env::current_dir().unwrap();
     // The empty entry means "the current directory": make that the repository.
-    std::env::set_current_dir(&repo).unwrap();
-    std::env::set_var("PATH", format!(":{old}"));
+    env_lock.set_current_dir(&repo).unwrap();
+    env_lock.set_var("PATH", format!(":{old}"));
     let _ = crate::git_refresh::query_index_status(&file);
-    std::env::set_var("PATH", old);
-    std::env::set_current_dir(cwd).unwrap();
     assert!(!marker.exists(), "the worktree ./git ran");
 }
 

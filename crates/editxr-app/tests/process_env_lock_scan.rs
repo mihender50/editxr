@@ -1,0 +1,408 @@
+//! R8 (`test-env-lock-shared1`, #1318): source scan over `crates/editxr-app/src`
+//! refusing direct `std::env::set_var`, `std::env::remove_var`, and
+//! `std::env::set_current_dir` calls outside `editxr-testkit::ProcessEnvLock`.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+const FORBIDDEN_ITEMS: [&str; 3] = ["set_var", "remove_var", "set_current_dir"];
+
+#[derive(Debug, PartialEq, Eq)]
+struct Finding {
+    file: String,
+    line: usize,
+    symbol: &'static str,
+}
+
+fn is_ident_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'_'
+}
+
+fn is_ident_start(byte: u8) -> bool {
+    byte.is_ascii_alphabetic() || byte == b'_'
+}
+
+fn skip_block_comment(bytes: &[u8], mut i: usize, out: &mut String) -> usize {
+    let len = bytes.len();
+    let mut depth = 1usize;
+    while i < len && depth > 0 {
+        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
+            depth += 1;
+            i += 2;
+        } else if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
+            depth -= 1;
+            i += 2;
+        } else {
+            if bytes[i] == b'\n' {
+                out.push('\n');
+            }
+            i += 1;
+        }
+    }
+    i
+}
+
+fn try_skip_raw_string(bytes: &[u8], i: usize, out: &mut String) -> Option<usize> {
+    let len = bytes.len();
+    if i > 0 && is_ident_byte(bytes[i - 1]) {
+        return None;
+    }
+    let mut j = if bytes[i] == b'r' {
+        i + 1
+    } else if i + 1 < len && (bytes[i] == b'b' || bytes[i] == b'c') && bytes[i + 1] == b'r' {
+        i + 2
+    } else {
+        return None;
+    };
+    let mut hashes = 0usize;
+    while j < len && bytes[j] == b'#' {
+        hashes += 1;
+        j += 1;
+    }
+    if j >= len || bytes[j] != b'"' {
+        return None;
+    }
+    out.push(' ');
+    let mut k = j + 1;
+    while k < len {
+        if bytes[k] == b'"' {
+            let mut closing = 0usize;
+            while closing < hashes && k + 1 + closing < len && bytes[k + 1 + closing] == b'#' {
+                closing += 1;
+            }
+            if closing == hashes {
+                return Some(k + 1 + hashes);
+            }
+        }
+        if bytes[k] == b'\n' {
+            out.push('\n');
+        }
+        k += 1;
+    }
+    Some(len)
+}
+
+fn skip_quoted_string(bytes: &[u8], mut i: usize, out: &mut String) -> usize {
+    let len = bytes.len();
+    out.push(' ');
+    i += 1;
+    while i < len {
+        if bytes[i] == b'\\' {
+            i += 1;
+            if i < len {
+                if bytes[i] == b'\n' {
+                    out.push('\n');
+                }
+                i += 1;
+            }
+            continue;
+        }
+        if bytes[i] == b'"' {
+            return i + 1;
+        }
+        if bytes[i] == b'\n' {
+            out.push('\n');
+        }
+        i += 1;
+    }
+    len
+}
+
+/// Strip Rust comments (`//`, nested `/* ... */`), normal/byte/c string
+/// literals, raw string literals, and char literals while preserving `\n` so
+/// every 1-based line number stays exact.
+fn strip_comments_and_literals(source: &str) -> String {
+    let bytes = source.as_bytes();
+    let len = bytes.len();
+    let mut out = String::with_capacity(len);
+    let mut i = 0;
+
+    while i < len {
+        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'/' {
+            out.push(' ');
+            i += 2;
+            while i < len && bytes[i] != b'\n' {
+                i += 1;
+            }
+        } else if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
+            out.push(' ');
+            i = skip_block_comment(bytes, i + 2, &mut out);
+        } else if let Some(next) = try_skip_raw_string(bytes, i, &mut out) {
+            i = next;
+        } else if bytes[i] == b'"' {
+            i = skip_quoted_string(bytes, i, &mut out);
+        } else if bytes[i] == b'\'' {
+            if let Some(end) = match_char_literal_end(bytes, i) {
+                out.push(' ');
+                i = end;
+            } else {
+                out.push('\'');
+                i += 1;
+            }
+        } else {
+            let ch = source[i..].chars().next().expect("valid utf-8 boundary");
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+
+    out
+}
+
+fn match_char_literal_end(bytes: &[u8], start: usize) -> Option<usize> {
+    let len = bytes.len();
+    if start + 2 >= len || bytes[start] != b'\'' {
+        return None;
+    }
+    if bytes[start + 1] == b'\\' {
+        // Escaped char literal: scan up to the closing single quote on this line.
+        let mut j = start + 2;
+        if j < len {
+            j += 1;
+        }
+        while j < len && bytes[j] != b'\n' && j - start <= 16 {
+            if bytes[j] == b'\'' {
+                return Some(j + 1);
+            }
+            j += 1;
+        }
+        return None;
+    }
+    // Single scalar character literal: '<scalar>'
+    let rest = std::str::from_utf8(&bytes[start + 1..]).ok()?;
+    let ch = rest.chars().next()?;
+    if ch == '\n' || ch == '\'' {
+        return None;
+    }
+    let after = start + 1 + ch.len_utf8();
+    if after < len && bytes[after] == b'\'' {
+        Some(after + 1)
+    } else {
+        None
+    }
+}
+
+/// Token stream preserving 1-based line numbers for identifiers and key punctuation.
+#[derive(Debug)]
+enum Token {
+    Ident(String, usize),
+    ColonColon,
+    LBrace,
+    RBrace,
+    Other,
+}
+
+fn tokenize(stripped: &str) -> Vec<Token> {
+    let bytes = stripped.as_bytes();
+    let len = bytes.len();
+    let mut tokens = Vec::new();
+    let mut line = 1usize;
+    let mut i = 0;
+
+    while i < len {
+        match bytes[i] {
+            b'\n' => {
+                line += 1;
+                i += 1;
+            }
+            b' ' | b'\t' | b'\r' => {
+                i += 1;
+            }
+            b':' if i + 1 < len && bytes[i + 1] == b':' => {
+                tokens.push(Token::ColonColon);
+                i += 2;
+            }
+            b'{' => {
+                tokens.push(Token::LBrace);
+                i += 1;
+            }
+            b'}' => {
+                tokens.push(Token::RBrace);
+                i += 1;
+            }
+            b if is_ident_start(b) => {
+                let start = i;
+                while i < len && is_ident_byte(bytes[i]) {
+                    i += 1;
+                }
+                tokens.push(Token::Ident(stripped[start..i].to_owned(), line));
+            }
+            _ => {
+                let ch = stripped[i..].chars().next().expect("valid utf-8 boundary");
+                tokens.push(Token::Other);
+                i += ch.len_utf8();
+            }
+        }
+    }
+
+    tokens
+}
+
+fn scan_source(rel_path: &str, source: &str) -> Vec<Finding> {
+    let stripped = strip_comments_and_literals(source);
+    let tokens = tokenize(&stripped);
+    let mut findings = Vec::new();
+    let mut i = 0;
+
+    while i < tokens.len() {
+        // Match `env :: <forbidden>` (covers `std::env::set_var`, `::std::env::set_var`,
+        // `env::set_var`, `use std::env::set_var;`, etc.) or `env :: { ... <forbidden> ... }`.
+        if let Token::Ident(name, _) = &tokens[i] {
+            if name == "env" && matches!(tokens.get(i + 1), Some(Token::ColonColon)) {
+                match tokens.get(i + 2) {
+                    Some(Token::Ident(item, item_line)) => {
+                        if let Some(&forbidden) = FORBIDDEN_ITEMS.iter().find(|&&f| f == item) {
+                            findings.push(Finding {
+                                file: rel_path.to_owned(),
+                                line: *item_line,
+                                symbol: forbidden,
+                            });
+                        }
+                    }
+                    Some(Token::LBrace) => {
+                        let mut depth = 1usize;
+                        let mut j = i + 3;
+                        while j < tokens.len() && depth > 0 {
+                            match &tokens[j] {
+                                Token::LBrace => depth += 1,
+                                Token::RBrace => depth -= 1,
+                                Token::Ident(item, item_line) => {
+                                    if let Some(&forbidden) =
+                                        FORBIDDEN_ITEMS.iter().find(|&&f| f == item)
+                                    {
+                                        findings.push(Finding {
+                                            file: rel_path.to_owned(),
+                                            line: *item_line,
+                                            symbol: forbidden,
+                                        });
+                                    }
+                                }
+                                Token::ColonColon | Token::Other => {}
+                            }
+                            j += 1;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        i += 1;
+    }
+
+    findings
+}
+
+fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let mut entries: Vec<PathBuf> = fs::read_dir(dir)
+        .unwrap_or_else(|err| panic!("read_dir {}: {err}", dir.display()))
+        .map(|entry| entry.expect("dir entry").path())
+        .collect();
+    entries.sort();
+    for path in entries {
+        if path.is_dir() {
+            collect_rs_files(&path, out);
+        } else if path.extension().and_then(|ext| ext.to_str()) == Some("rs") {
+            out.push(path);
+        }
+    }
+}
+
+fn scan_directory(src_root: &Path) -> (usize, Vec<Finding>) {
+    let mut files = Vec::new();
+    collect_rs_files(src_root, &mut files);
+    let mut findings = Vec::new();
+    for path in &files {
+        let rel = path
+            .strip_prefix(src_root)
+            .unwrap_or(path)
+            .to_string_lossy()
+            .replace('\\', "/");
+        let label = format!("crates/editxr-app/src/{rel}");
+        let content =
+            fs::read_to_string(path).unwrap_or_else(|err| panic!("read {}: {err}", path.display()));
+        findings.extend(scan_source(&label, &content));
+    }
+    (files.len(), findings)
+}
+
+// traceability: untraced - ProcessEnvLock R8 source scan over editxr-app/src (test-env-lock-shared1); no features.yaml row owns test lock hygiene.
+// mutant: restore a direct `std::env::set_var` call in `crates/editxr-app/src/ipc_host.rs` `EnvVarGuard`.
+#[test]
+fn scan_editxr_app_src_has_no_direct_env_or_cwd_mutators() {
+    let src_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let (scanned, findings) = scan_directory(&src_root);
+    assert!(
+        scanned > 0,
+        "scan must inspect at least one .rs file under {}",
+        src_root.display()
+    );
+    assert!(
+        findings.is_empty(),
+        "direct process-global env/cwd mutator(s) found outside editxr-testkit::ProcessEnvLock:\n{}",
+        findings
+            .iter()
+            .map(|f| format!("  {}:{}: std::env::{}", f.file, f.line, f.symbol))
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+}
+
+// traceability: untraced - negative control for R8 source scanner (test-env-lock-shared1).
+// mutant: remove `set_var` from `FORBIDDEN_ITEMS` in `process_env_lock_scan.rs`.
+#[test]
+fn scan_catches_direct_set_var_remove_var_and_set_current_dir_with_file_and_line() {
+    let sample = "\
+fn bad_mutators() {
+    std::env::set_var(\"PATH\", \"/evil\");
+    ::std::env::remove_var(\"FOO\");
+    env::set_current_dir(\"/\").unwrap();
+    use std::env::{current_dir, set_var};
+}
+";
+    let findings = scan_source("crates/editxr-app/src/example.rs", sample);
+    assert_eq!(
+        findings,
+        vec![
+            Finding {
+                file: "crates/editxr-app/src/example.rs".to_owned(),
+                line: 2,
+                symbol: "set_var",
+            },
+            Finding {
+                file: "crates/editxr-app/src/example.rs".to_owned(),
+                line: 3,
+                symbol: "remove_var",
+            },
+            Finding {
+                file: "crates/editxr-app/src/example.rs".to_owned(),
+                line: 4,
+                symbol: "set_current_dir",
+            },
+            Finding {
+                file: "crates/editxr-app/src/example.rs".to_owned(),
+                line: 5,
+                symbol: "set_var",
+            },
+        ]
+    );
+}
+
+// traceability: untraced - positive control ensuring R8 scanner skips comments, strings, and ProcessEnvLock methods (test-env-lock-shared1).
+// mutant: skip `strip_comments_and_literals` in `scan_source`.
+#[test]
+fn scan_ignores_comments_strings_and_lock_methods() {
+    let sample = "\
+// no std::env::set_current_dir here
+/* std::env::set_var(\"A\", \"B\"); /* nested std::env::remove_var(\"C\"); */ */
+fn ok<'a>(s: &'a str, mut lock: editxr_testkit::ProcessEnvLock) {
+    let _doc = \"std::env::set_var and std::env::set_current_dir\";
+    let _raw = r#\"std::env::remove_var(\"X\")\"#;
+    let _ch = 'x';
+    lock.set_var(\"FOO\", s);
+    lock.remove_var(\"FOO\");
+    let _ = lock.set_current_dir(\".\");
+}
+";
+    let findings = scan_source("crates/editxr-app/src/clean.rs", sample);
+    assert_eq!(findings, Vec::new());
+}

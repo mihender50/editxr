@@ -108,6 +108,7 @@ Each item names the palette command or key that reaches it. Keys are in
   document has no front matter or an unclosed opening delimiter).
 - **Links.** `Open Link` (Ctrl+Enter) shows the full URL and asks before the first
   open in a `--trust` session. `Edit Existing Link` edits the target.
+  On a relative file link such as `[x](other.md)` it opens that file in a tab, if the file is inside the workspace.
 - **Intent.** `Intent: Transform Selection with TypeSafe Jev` (Ctrl+I on kitty
   keyboards): describe a structural change to the current line, for example "make
   this a heading". A local rule-based evaluator maps it to an operation and shows a
@@ -204,9 +205,10 @@ offline: no child process, no network, no auto-open. Limits: 64 KiB of source,
   `Restricted` and prompts. `--trust` grants trust for that session only. See
   [`docs/trust-tiers.md`](docs/trust-tiers.md).
 - **Large files and memory.** A file over 50 MiB opens as editable plain source
-  with a notice. A document too large for the 8 MiB projection pool is drawn as
-  literal source with a notice naming the limit. Saves and exports are still
-  possible.
+  with a notice. A file over 256 MiB is refused before any of it is read, with a
+  message naming its size and the limit. A document too large for the 8 MiB
+  projection pool is drawn as literal source with a notice naming the limit.
+  Saves and exports are still possible.
 
 | | |
 |---|---|
@@ -371,7 +373,8 @@ You meet them only at the edges:
 - `EDITXR_KITTY_KEYBOARD=1` forces kitty keyboard enhancement on, `0` forces it
   off. It turns itself on in kitty.
 - Terminal resize reflows without losing the caret. Soft wrap is off by default:
-  set `EDITXR_SOFT_WRAP=1`.
+  set `soft_wrap = true` in the config file, or `EDITXR_SOFT_WRAP=1`.
+  `EDITXR_SOFT_WRAP=0` forces it off over the config value.
 
 | | |
 |---|---|
@@ -408,6 +411,7 @@ provider = "gemini"
 |---|---|---|---|
 | `theme` | `"dark"`, `"light"`, `"high_contrast"` | `"dark"` | Palette for the status line, prompts and overlays. |
 | `tab_width` | 1 to 16 | 4 | Tab width in columns. |
+| `soft_wrap` | `true`, `false` | `false` | `true` wraps long lines at the window edge; `false` truncates them and follows the caret. `EDITXR_SOFT_WRAP` (`1`/`true` or `0`/`false`) overrides it. |
 | `autosave_interval_secs` | whole seconds, 0 = off | 0 | Background autosave of a dirty buffer. |
 | `[keybindings]` | `"chord" = "action"` | built-in keys | Re-points `file.save`, `file.quit`, `palette.open` or `help.doctor` to another chord. It cannot add new commands. |
 | `[lsp]` | `language_id`, `command`, optional `args` | none | Read-only language server over stdio. User config only. |

@@ -20,6 +20,13 @@ use editxr_document::DocumentRope;
 use crate::error::{FsError, NotAFileKind};
 use crate::identity::{open_for_fingerprint, FileIdentity};
 
+/// The largest file [`load`] will open: 256 MiB.
+///
+/// Five times the 50 MiB large-file threshold, so a file from 50 MiB up to this
+/// cap still opens, in large-file mode. A larger file is refused with
+/// [`FsError::TooLarge`] before any of it is read.
+pub const MAX_OPEN_BYTES: u64 = 256 * 1024 * 1024;
+
 /// A file that was opened successfully.
 ///
 /// Holding one of these is the evidence that the open *fully* succeeded:
@@ -93,12 +100,19 @@ impl LoadedFile {
 /// - [`FsError::NotFound`], [`FsError::PermissionDenied`] — from the metadata
 ///   or read call.
 /// - [`FsError::NotAFile`] — the path is a directory or a special file.
+/// - [`FsError::TooLarge`] — the file is larger than [`MAX_OPEN_BYTES`],
+///   whether the opened handle says so up front or the file grew past the cap
+///   during the read. **Nothing is decoded and the file is not modified.**
 /// - [`FsError::Rejected`] — the bytes are not an editable v1 document. **The
 ///   file is not modified** (F-001-EVT-02).
 /// - [`FsError::Io`] — anything else, naming the operation.
 pub fn load(path: impl AsRef<Path>) -> Result<LoadedFile, FsError> {
-    let path = path.as_ref();
+    load_bounded(path.as_ref(), MAX_OPEN_BYTES)
+}
 
+/// [`load`] with the size cap as a parameter, so a test can use a 1 KiB limit
+/// instead of creating a file of [`MAX_OPEN_BYTES`].
+fn load_bounded(path: &Path, limit: u64) -> Result<LoadedFile, FsError> {
     // Reject known special files without opening them (notably FIFOs). This
     // pathname observation is only eligibility, never the returned identity.
     let metadata = fs::metadata(path).map_err(|e| FsError::from_io(path, "opening", e))?;
@@ -115,6 +129,15 @@ pub fn load(path: impl AsRef<Path>) -> Result<LoadedFile, FsError> {
         .metadata()
         .map_err(|e| FsError::from_io(path, "checking opened file", e))?;
     require_regular_file(path, &opened_metadata)?;
+    // The size comes from the opened handle, the same file the read below
+    // uses, and is checked before a single content byte is read.
+    if opened_metadata.len() > limit {
+        return Err(FsError::TooLarge {
+            path: path.to_path_buf(),
+            bytes: opened_metadata.len(),
+            limit,
+        });
+    }
     let identity = FileIdentity::from_metadata(&opened_metadata);
 
     // Report the resolved name only after validating that it still names
@@ -127,9 +150,22 @@ pub fn load(path: impl AsRef<Path>) -> Result<LoadedFile, FsError> {
         path,
     );
 
+    // Bounded to `limit + 1` so a file that grew past the cap after the
+    // metadata check is refused without being held in memory in full; the
+    // metadata size alone is not trusted.
     let mut bytes = Vec::new();
-    file.read_to_end(&mut bytes)
+    (&mut file)
+        .take(limit.saturating_add(1))
+        .read_to_end(&mut bytes)
         .map_err(|e| FsError::from_io(path, "reading", e))?;
+    let read_len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    if read_len > limit {
+        return Err(FsError::TooLarge {
+            path: path.to_path_buf(),
+            bytes: read_len,
+            limit,
+        });
+    }
 
     #[cfg(test)]
     load_open_handle_identity_tests::run_hook(
@@ -201,3 +237,7 @@ fn changed_while_reading(path: &Path, reason: &'static str) -> FsError {
 #[cfg(test)]
 #[path = "load_open_handle_identity_tests.rs"]
 mod load_open_handle_identity_tests;
+
+#[cfg(test)]
+#[path = "load_size_cap_tests.rs"]
+mod load_size_cap_tests;

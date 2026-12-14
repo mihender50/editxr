@@ -49,7 +49,11 @@ pub(super) fn run_hook(stage: Stage, path: &Path) {
         (hook.action)(path);
     }
 }
-fn with_hook<T>(stage: Stage, hook: impl FnOnce(&Path) + 'static, action: impl FnOnce() -> T) -> T {
+pub(super) fn with_hook<T>(
+    stage: Stage,
+    hook: impl FnOnce(&Path) + 'static,
+    action: impl FnOnce() -> T,
+) -> T {
     struct Reset;
     impl Drop for Reset {
         fn drop(&mut self) {

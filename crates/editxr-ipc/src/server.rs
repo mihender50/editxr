@@ -297,16 +297,44 @@ impl<S: EditorControlService> McpServer<S> {
     /// `document_get_range`, `document_changes_since` and `document_propose_transaction` are
     /// served only by the local socket listener and are not advertised here.
     fn handle_tools_list(&self, id: Option<&JsonValue>) -> String {
+        let no_arguments = || object_schema(&[], &[]);
+        let block_id = || {
+            object_schema(
+                &[(
+                    "block_id",
+                    r#"{"type":"string","minLength":1,"maxLength":128}"#,
+                )],
+                &["block_id"],
+            )
+        };
         let tools = vec![
-            tool_descriptor("editor_info", "Returns editor version, active file, workspace, buffer revision, and dirty state"),
-            tool_descriptor("document_outline", "Retrieves document heading outline and stable block IDs without transmitting full text"),
-            tool_descriptor("document_get_block", "Retrieves content and representation of a single block by stable ID"),
-            tool_descriptor("document_validate", "Runs non-destructive document validation"),
-            tool_descriptor("editor_focus_block", "Moves human viewport and cursor to a stable block"),
-            tool_descriptor("editor_jump_to_heading", "Locates a heading by name and focuses it"),
-            tool_descriptor("document_apply_transaction", "Applies revision-safe semantic edit operations through the single-writer core"),
-            tool_descriptor("git_status", "Reads current Git and worktree status bar representation"),
-            tool_descriptor("document_dispatch_intent", "Evaluates natural language intent via TypeSafe Jev System One and computes deterministic structural transforms"),
+            tool_descriptor("editor_info", "Returns editor version, active file, workspace, buffer revision, and dirty state", no_arguments()),
+            tool_descriptor("document_outline", "Retrieves document heading outline and stable block IDs without transmitting full text", no_arguments()),
+            tool_descriptor("document_get_block", "Retrieves content and representation of a single block by stable ID", block_id()),
+            tool_descriptor("document_validate", "Runs non-destructive document validation", no_arguments()),
+            tool_descriptor("editor_focus_block", "Moves human viewport and cursor to a stable block", block_id()),
+            tool_descriptor(
+                "editor_jump_to_heading",
+                "Locates a heading by name and focuses it",
+                object_schema(
+                    &[("heading", r#"{"type":"string","maxLength":128}"#)],
+                    &["heading"],
+                ),
+            ),
+            tool_descriptor("document_apply_transaction", "Applies revision-safe semantic edit operations through the single-writer core", mutation_request_schema()),
+            tool_descriptor("git_status", "Reads current Git and worktree status bar representation", no_arguments()),
+            tool_descriptor(
+                "document_dispatch_intent",
+                "Evaluates natural language intent via TypeSafe Jev System One and computes deterministic structural transforms",
+                object_schema(
+                    &[
+                        ("user_prompt", r#"{"type":"string"}"#),
+                        ("selected_text", r#"{"type":"string"}"#),
+                        ("model", r#"{"type":"string"}"#),
+                    ],
+                    &["user_prompt"],
+                ),
+            ),
         ];
 
         let res = JsonValue::Object(vec![("tools".into(), JsonValue::Array(tools))]);
@@ -1056,18 +1084,104 @@ fn valid_envelope_id(value: &JsonValue) -> bool {
     }
 }
 
-fn tool_descriptor(name: &str, description: &str) -> JsonValue {
+fn tool_descriptor(name: &str, description: &str, input_schema: JsonValue) -> JsonValue {
     JsonValue::Object(vec![
         ("name".into(), JsonValue::String(name.into())),
         ("description".into(), JsonValue::String(description.into())),
-        (
-            "inputSchema".into(),
-            JsonValue::Object(vec![
-                ("type".into(), JsonValue::String("object".into())),
-                ("properties".into(), JsonValue::Object(Vec::new())),
-            ]),
-        ),
+        ("inputSchema".into(), input_schema),
     ])
+}
+
+/// An object schema from `(name, property schema JSON)` pairs and the required names. It never sets
+/// `additionalProperties`: these handlers ignore arguments they do not read.
+fn object_schema(properties: &[(&str, &str)], required: &[&str]) -> JsonValue {
+    let properties = properties
+        .iter()
+        .map(|(name, schema)| {
+            (
+                (*name).to_owned(),
+                JsonValue::parse(schema).expect("constant property schema"),
+            )
+        })
+        .collect();
+    let mut fields = vec![
+        ("type".into(), JsonValue::String("object".into())),
+        ("properties".into(), JsonValue::Object(properties)),
+    ];
+    if !required.is_empty() {
+        fields.push((
+            "required".into(),
+            JsonValue::Array(
+                required
+                    .iter()
+                    .map(|name| JsonValue::String((*name).into()))
+                    .collect(),
+            ),
+        ));
+    }
+    JsonValue::Object(fields)
+}
+
+/// The committed `MutationRequest` schema with the definitions it refers to (directly or through
+/// other definitions), so every `$ref` resolves inside the schema a client receives.
+fn mutation_request_schema() -> JsonValue {
+    let registry = JsonValue::parse(include_str!(
+        "../protocol/editor-control-service.schema.json"
+    ))
+    .expect("committed protocol schema is JSON");
+    let defs = registry.get("$defs").expect("committed $defs");
+    let JsonValue::Object(fields) = defs
+        .get("MutationRequest")
+        .expect("committed MutationRequest")
+        .clone()
+    else {
+        unreachable!("committed MutationRequest is an object")
+    };
+    let mut wanted: Vec<String> = Vec::new();
+    let mut pending = vec![JsonValue::Object(fields.clone())];
+    while let Some(value) = pending.pop() {
+        collect_def_refs(&value, &mut |name| {
+            if !wanted.iter().any(|seen| seen == name) {
+                wanted.push(name.to_owned());
+                pending.push(defs.get(name).expect("a committed definition").clone());
+            }
+        });
+    }
+    let carried = defs
+        .as_object()
+        .expect("committed $defs is an object")
+        .iter()
+        .filter(|(name, _)| wanted.contains(name))
+        .cloned()
+        .collect();
+    JsonValue::Object(
+        fields
+            .into_iter()
+            .chain(std::iter::once((
+                "$defs".into(),
+                JsonValue::Object(carried),
+            )))
+            .collect(),
+    )
+}
+
+fn collect_def_refs(value: &JsonValue, found: &mut dyn FnMut(&str)) {
+    match value {
+        JsonValue::Object(fields) => {
+            for (key, inner) in fields {
+                match (key.as_str(), inner.as_str()) {
+                    ("$ref", Some(target)) => {
+                        if let Some(name) = target.strip_prefix("#/$defs/") {
+                            found(name);
+                        }
+                    }
+                    _ => collect_def_refs(inner, found),
+                }
+            }
+        }
+        JsonValue::Array(items) => items.iter().for_each(|item| collect_def_refs(item, found)),
+        _ => {}
+    }
 }
 
 fn resource_item(uri: &str, name: &str, mime_type: &str) -> JsonValue {

@@ -2390,24 +2390,14 @@ while :; do sleep 1; done
     }
 
     struct EnvVarGuard {
-        key: &'static str,
-        previous: Option<std::ffi::OsString>,
+        _lock: editxr_testkit::ProcessEnvLock,
     }
 
     impl EnvVarGuard {
         fn set(key: &'static str, value: &str) -> Self {
-            let previous = std::env::var_os(key);
-            std::env::set_var(key, value);
-            Self { key, previous }
-        }
-    }
-
-    impl Drop for EnvVarGuard {
-        fn drop(&mut self) {
-            match &self.previous {
-                Some(v) => std::env::set_var(self.key, v),
-                None => std::env::remove_var(self.key),
-            }
+            let mut lock = editxr_testkit::ProcessEnvLock::acquire();
+            lock.set_var(key, value);
+            Self { _lock: lock }
         }
     }
 }

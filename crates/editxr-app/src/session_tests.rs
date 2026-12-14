@@ -17,8 +17,9 @@ use editxr_core::effect::Effect;
 use editxr_core::reducer::reduce;
 use editxr_core::state::EditorState;
 use editxr_document::{BufferRevision, ClientId, DocumentState};
-use editxr_fs::FsError;
+use editxr_fs::{FsError, MAX_OPEN_BYTES};
 
+use super::effect_executor::apply;
 use super::error::AppError;
 use super::open_sequence::{open_loaded, OpenSequence};
 use super::session::{SaveSnapshot, Session};
@@ -107,6 +108,46 @@ fn open_of_a_missing_file_yields_no_session() {
     let err = Session::open(dir.path().join("nope.md")).expect_err("must fail");
     assert!(
         matches!(err, AppError::Open(FsError::NotFound { .. })),
+        "got {err:?}"
+    );
+}
+
+/// A sparse file one byte over `MAX_OPEN_BYTES`: `set_len` allocates no content
+/// and nothing is written, so the test costs no disk or memory.
+fn file_over_the_open_cap(dir: &ScratchDir) -> std::path::PathBuf {
+    let path = dir.path().join("huge.md");
+    let file = std::fs::File::create(&path).expect("create sparse fixture");
+    file.set_len(MAX_OPEN_BYTES + 1)
+        .expect("extend sparse fixture");
+    path
+}
+
+// traceability: untraced - supplemental open-size boundary (open-size-guard1 R5); no features.yaml row owns the cap.
+// mutant: pass `u64::MAX` instead of `MAX_OPEN_BYTES` from `editxr_fs::load`.
+#[test]
+fn open_of_a_file_over_the_cap_yields_no_session() {
+    let dir = ScratchDir::new("open-too-large");
+    let path = file_over_the_open_cap(&dir);
+    let err = Session::open(&path).expect_err("must be refused");
+    assert!(
+        matches!(
+            err,
+            AppError::Open(FsError::TooLarge { bytes, limit, .. })
+                if bytes == MAX_OPEN_BYTES + 1 && limit == MAX_OPEN_BYTES
+        ),
+        "got {err:?}"
+    );
+}
+
+// traceability: untraced - supplemental open-size boundary (open-size-guard1 R5); no features.yaml row owns the cap.
+// mutant: pass `u64::MAX` instead of `MAX_OPEN_BYTES` from `editxr_fs::load`.
+#[test]
+fn the_read_effect_refuses_a_file_over_the_cap() {
+    let dir = ScratchDir::new("read-too-large");
+    let path = file_over_the_open_cap(&dir);
+    let err = apply(&Effect::ReadFile(path)).expect_err("must be refused");
+    assert!(
+        matches!(err, AppError::Read(FsError::TooLarge { .. })),
         "got {err:?}"
     );
 }

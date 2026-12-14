@@ -640,6 +640,10 @@ struct EditorApp {
     lsp_active_path: Option<std::path::PathBuf>,
     /// Explicit `OpenOptions.workspace_root` for LSP definition preview containment (R935-LSP2, #666).
     lsp_workspace_root: Option<std::path::PathBuf>,
+    /// The session's explicit `OpenOptions.workspace_root`, the root a file link must stay under
+    /// (links-file1). App-wide: `exchange_tab_driver` keeps it with the app, so a tab opened
+    /// after launch is held to the same root as the launch document.
+    file_link_workspace_root: Option<std::path::PathBuf>,
     /// Read-only definition picker and preview; presentation only, never a document of record.
     lsp_definition_overlay: Option<lsp_client::LspDefinitionOverlay>,
     /// Read-only document outline picker; presentation only, never a document of record (R935-LSP3).
@@ -1051,7 +1055,7 @@ impl EditorApp {
                     return true;
                 }
                 self.link_trust = editxr_core::WorkspaceTrust::Trusted;
-                self.config = loaded.manager;
+                self.attach_config(loaded.manager);
                 self.notification = Some("Workspace trust granted for this session".into());
             }
             _ => {}
@@ -1146,8 +1150,10 @@ impl EditorApp {
             modal_editing: modal_editing::ModalEditing::default(),
             line_numbers: LineNumberMode::Hidden,
             reflow_layout_cache: None,
-            soft_wrap: std::env::var("EDITXR_SOFT_WRAP")
-                .is_ok_and(|v| v == "1" || v.eq_ignore_ascii_case("true")),
+            soft_wrap: resolve_soft_wrap(
+                editxr_core::AppConfig::default().soft_wrap,
+                std::env::var("EDITXR_SOFT_WRAP").ok().as_deref(),
+            ),
             user_scrolled: false,
             selected_image: None,
             image_headers: std::cell::RefCell::new(std::collections::HashMap::new()),
@@ -1234,6 +1240,7 @@ impl EditorApp {
             lsp_synced_revision: initial_revision,
             lsp_active_path: None,
             lsp_workspace_root: options.workspace_root.clone(),
+            file_link_workspace_root: options.workspace_root.clone(),
             lsp_definition_overlay: None,
             lsp_symbols_overlay: None,
             #[cfg(unix)]
@@ -1266,8 +1273,18 @@ impl EditorApp {
         config: editxr_core::ConfigManager,
     ) -> Self {
         let mut app = Self::new(session, document, options);
-        app.config = config;
+        app.attach_config(config);
         app
+    }
+
+    /// Makes `config` the active configuration and takes the starting soft-wrap value from it (`EDITXR_SOFT_WRAP` still wins).
+    /// Soft wrap is app-wide: a parked tab takes the active tab's value when it is swapped in (`exchange_tab_driver`).
+    fn attach_config(&mut self, config: editxr_core::ConfigManager) {
+        self.soft_wrap = resolve_soft_wrap(
+            config.active().soft_wrap,
+            std::env::var("EDITXR_SOFT_WRAP").ok().as_deref(),
+        );
+        self.config = config;
     }
 
     /// Configures the post-v1 stdio LSP client from resolved [`crate::config_loader::OpenConfig`] (R935, #661).
@@ -5841,6 +5858,10 @@ impl EditorApp {
         };
         let scheme = match crate::link_opener::validate(&url, self.link_trust) {
             Ok(scheme) => scheme,
+            Err(_) if crate::link_opener::is_relative_file_link(&url) => {
+                self.open_file_link(&url);
+                return;
+            }
             Err(reason) => {
                 self.notification = Some(reason.into());
                 return;
@@ -5855,6 +5876,45 @@ impl EditorApp {
             self.link_confirmation = Some((url, self.editor_state.document.revision()));
             self.flush_input_before_read = true;
         }
+    }
+
+    /// links-file1: follows a relative file link into a tab. There is no consent dialog and
+    /// no trust check, as for `File: Open Document`: the target is a local file inside the
+    /// workspace, and the OS opener is never called.
+    fn open_file_link(&mut self, target: &str) {
+        let document = self
+            .session
+            .resolved_path_opt()
+            .map(std::path::Path::to_path_buf);
+        let root = self.file_link_root(document.as_deref());
+        match crate::link_opener::resolve_file_link(
+            target,
+            document.as_deref(),
+            root.as_deref(),
+            crate::link_opener::canonical_path,
+        ) {
+            Ok(path) => {
+                // The typed-path route of `File: Open Document`, so the de-duplication, the
+                // tab cap, the identity budget and the open-failure text stay the same. A
+                // path that is not UTF-8 is spelled lossily and fails there as unavailable.
+                self.tabs.open_prompt = Some(path.to_string_lossy().into_owned());
+                self.try_open_document_key("enter");
+            }
+            Err(reason) => self.notification = Some(reason.into()),
+        }
+    }
+
+    /// The workspace root a file link must stay under: the explicit root of this session
+    /// (the same for every tab), else the nearest ancestor of the document that holds a workspace config file (the
+    /// root the trust prompt uses). `None` means the document's own directory.
+    fn file_link_root(&self, document: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
+        self.file_link_workspace_root.clone().or_else(|| {
+            document?
+                .parent()?
+                .ancestors()
+                .find(|root| crate::config_loader::workspace_config_path(root).is_file())
+                .map(std::path::Path::to_path_buf)
+        })
     }
 
     fn cancel_superseded_link_confirmation(&mut self) {
@@ -11899,6 +11959,16 @@ fn paint_image_block(
 
 // EX-IMAGES-S1 -- end
 
+/// Starting soft-wrap value: `EDITXR_SOFT_WRAP` set to `1`/`true` forces wrap on, `0`/`false` forces it off (any case);
+/// anything else, or no variable, leaves the configured value.
+fn resolve_soft_wrap(configured: bool, env: Option<&str>) -> bool {
+    match env {
+        Some(v) if v == "1" || v.eq_ignore_ascii_case("true") => true,
+        Some(v) if v == "0" || v.eq_ignore_ascii_case("false") => false,
+        _ => configured,
+    }
+}
+
 // The checker splits this file at its first `#[cfg(test)]` to tell production
 // code from test code, so every test module is declared at or below this line.
 #[cfg(test)]
@@ -11950,6 +12020,9 @@ mod prompt_role_tests;
 
 #[cfg(test)]
 mod text_input_tests;
+
+#[cfg(test)]
+mod soft_wrap_default_tests;
 
 #[cfg(test)]
 mod modal_editing_tests;
@@ -12094,6 +12167,9 @@ mod tab_switch_alt_arrows_tests;
 
 #[cfg(test)]
 mod link_edit_tests;
+
+#[cfg(test)]
+mod file_link_tests;
 
 #[cfg(test)]
 mod link_edit_shift_tab_toggle_tests;

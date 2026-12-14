@@ -35,6 +35,9 @@ impl fmt::Display for NotAFileKind {
     }
 }
 
+/// Bytes in one MiB, for the sizes a message shows.
+const BYTES_PER_MIB: u64 = 1024 * 1024;
+
 /// A filesystem operation that did not complete.
 #[derive(Debug)]
 #[non_exhaustive]
@@ -68,6 +71,22 @@ pub enum FsError {
         path: PathBuf,
         /// Why `editxr-document` refused the bytes.
         rejection: SourceRejection,
+    },
+    /// The file is larger than [`crate::load::MAX_OPEN_BYTES`] and was not
+    /// opened.
+    ///
+    /// Raised before any content is read, and also when a file that passed the
+    /// size check grows past the cap during the read. The file is **not
+    /// modified** and no document is constructed.
+    TooLarge {
+        /// The path as given.
+        path: PathBuf,
+        /// The size that was seen: the opened file's length, or, for a file
+        /// that grew during the read, `limit + 1` (the read stops there, so
+        /// it is a lower bound on the real size).
+        bytes: u64,
+        /// The cap that was in force.
+        limit: u64,
     },
     /// The target changed on disk between load and save.
     ///
@@ -156,6 +175,7 @@ impl FsError {
             | Self::PermissionDenied { path }
             | Self::NotAFile { path, .. }
             | Self::Rejected { path, .. }
+            | Self::TooLarge { path, .. }
             | Self::Conflict { path, .. }
             | Self::AlreadyExists { path, .. }
             | Self::Io { path, .. } => path,
@@ -176,6 +196,13 @@ impl fmt::Display for FsError {
             Self::Rejected { path, rejection } => {
                 write!(f, "{} was not opened: {rejection}", path.display())
             }
+            Self::TooLarge { path, bytes, limit } => write!(
+                f,
+                "{} is {} MiB, over the {} MiB open limit; nothing was opened or changed",
+                path.display(),
+                bytes.div_ceil(BYTES_PER_MIB),
+                limit.div_ceil(BYTES_PER_MIB)
+            ),
             Self::Conflict {
                 path,
                 expected,

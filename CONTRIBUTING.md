@@ -1,5 +1,7 @@
 # Contributing to editxr
 
+Everyone who takes part in the project is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
+
 Contributions are welcome under the repository's dual `MIT OR Apache-2.0` license (see the License section of [`README.md`](README.md#license)). Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in `editxr` is dual-licensed under `MIT OR Apache-2.0`, without additional terms or conditions.
 
 ## Architectural invariants

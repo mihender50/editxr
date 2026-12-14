@@ -63,6 +63,8 @@ pub struct AppConfig {
     pub autosave_interval_secs: u32,
     /// A2A network listener status (F-045).
     pub a2a_network_listener: bool,
+    /// Whether long lines wrap at the window edge (`true`) or are truncated with the caret kept in view (`false`, the default).
+    pub soft_wrap: bool,
 }
 
 impl Default for AppConfig {
@@ -88,6 +90,7 @@ impl Default for AppConfig {
             tab_width: 4,
             autosave_interval_secs: 0,
             a2a_network_listener: false,
+            soft_wrap: false,
         }
     }
 }
@@ -294,6 +297,8 @@ pub struct ConfigLayer {
     pub autosave_interval_secs: Option<u32>,
     /// A2A network listener toggle.
     pub a2a_network_listener: Option<bool>,
+    /// Soft wrap of long lines.
+    pub soft_wrap: Option<bool>,
     /// Additional or overridden keybindings.
     pub keybindings: HashMap<String, String>,
 }
@@ -336,28 +341,7 @@ pub fn resolve_configuration(
 
     for (layer_type, layer) in sorted_layers {
         if layer_type == ConfigSourceLayer::Workspace && trust == WorkspaceTrust::Restricted {
-            // One diagnostic per setting category, independent of the number of
-            // keybindings in the untrusted layer (bounded at four here).
-            for (setting, present) in [
-                ("theme", layer.theme.is_some()),
-                ("tab_width", layer.tab_width.is_some()),
-                (
-                    "autosave_interval_secs",
-                    layer.autosave_interval_secs.is_some(),
-                ),
-                ("keybindings", !layer.keybindings.is_empty()),
-            ] {
-                if present {
-                    diagnostics.push(SecurityDiagnostic {
-                        code: "SEC-RESTRICTED-WORKSPACE-SETTING-IGNORED".to_string(),
-                        workspace_id: ws_id.to_string(),
-                        ignored_setting: setting.to_string(),
-                        message: format!(
-                            "Restricted workspace '{ws_id}' setting '{setting}' was ignored"
-                        ),
-                    });
-                }
-            }
+            diagnostics.extend(restricted_setting_diagnostics(&layer, ws_id));
         }
         if layer_type != ConfigSourceLayer::Workspace || trust != WorkspaceTrust::Restricted {
             if let Some(theme) = layer.theme {
@@ -368,6 +352,9 @@ pub fn resolve_configuration(
             }
             if let Some(autosave) = layer.autosave_interval_secs {
                 config.autosave_interval_secs = autosave;
+            }
+            if let Some(soft_wrap) = layer.soft_wrap {
+                config.soft_wrap = soft_wrap;
             }
             for (chord, action) in layer.keybindings {
                 config.keybindings.insert(chord, action);
@@ -432,6 +419,30 @@ pub fn resolve_configuration(
     ConfigManager::validate_config(&config)?;
     config.action_to_key = rebuild_reverse_keybindings(&config.keybindings);
     Ok((config, diagnostics))
+}
+
+/// One diagnostic per setting category a Restricted workspace layer tried to set, independent of the number of keybindings in the
+/// untrusted layer (bounded at five here).
+fn restricted_setting_diagnostics(layer: &ConfigLayer, ws_id: &str) -> Vec<SecurityDiagnostic> {
+    [
+        ("theme", layer.theme.is_some()),
+        ("tab_width", layer.tab_width.is_some()),
+        ("soft_wrap", layer.soft_wrap.is_some()),
+        (
+            "autosave_interval_secs",
+            layer.autosave_interval_secs.is_some(),
+        ),
+        ("keybindings", !layer.keybindings.is_empty()),
+    ]
+    .into_iter()
+    .filter(|(_, present)| *present)
+    .map(|(setting, _)| SecurityDiagnostic {
+        code: "SEC-RESTRICTED-WORKSPACE-SETTING-IGNORED".to_string(),
+        workspace_id: ws_id.to_string(),
+        ignored_setting: setting.to_string(),
+        message: format!("Restricted workspace '{ws_id}' setting '{setting}' was ignored"),
+    })
+    .collect()
 }
 
 // Reverse representatives come only from surviving chords, in Rust String order.

@@ -51,7 +51,7 @@ pub mod watch;
 
 pub use error::{FsError, NotAFileKind};
 pub use identity::FileIdentity;
-pub use load::{load, LoadedFile};
+pub use load::{load, LoadedFile, MAX_OPEN_BYTES};
 pub use recovery::{
     read_recovery_envelope, write_recovery_envelope, RecoveryEnvelope, RecoveryEnvelopeHeader,
     RecoveryError, CURRENT_SCHEMA_VERSION, HEADER_REGION_SIZE, RECOVERY_MAGIC,

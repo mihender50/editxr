@@ -236,6 +236,7 @@ fn qec_02_quote_comment_and_refusal_controls() {
     let expected = ConfigLayer {
         theme: Some(Theme::Light),
         tab_width: Some(4),
+        soft_wrap: None,
         autosave_interval_secs: Some(45),
         a2a_network_listener: Some(false),
         allow_insecure_remote_agents: Some(false),

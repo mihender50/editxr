@@ -24,9 +24,13 @@
 //! rather than a quiet success. See `no_checker_passes_vacuously_on_empty_input`.
 
 pub mod golden;
+pub mod process_env;
 
 #[cfg(test)]
 mod golden_tests;
+
+#[cfg(test)]
+mod process_env_tests;
 
 #[cfg(test)]
 mod test_tmp;
@@ -38,6 +42,7 @@ pub use golden::{
     compare_against_golden, compare_frames, parse_frame, render_frame, CellDifference,
     FrameComparison, FrameMismatch, GoldenOutcome, HeaderDifference, ParseError, Vacuity,
 };
+pub use process_env::ProcessEnvLock;
 
 /// Which invariant a [`Violation`] belongs to, as named in spec §4.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
