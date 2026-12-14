@@ -115,87 +115,24 @@ impl FragmentReflow<'_> {
 
 /// Returns the terminal display column width of a Unicode character.
 ///
-/// Returns 2 for CJK ideographs, Hangul, fullwidth forms, and wide emojis/symbols;
-/// 0 for combining marks; 1 for all other characters.
+/// Delegates to [`crate::width::char_width`]: `2` for CJK ideographs, Hangul,
+/// fullwidth forms, and wide emojis/symbols; `0` for controls, combining marks,
+/// and zero-width format characters; `1` for all other characters.
 #[must_use]
 pub fn char_column_width(c: char) -> usize {
-    if c == '\0' {
-        return 0;
-    }
-    // CJK ideographs, Hangul, Fullwidth forms
-    if matches!(
-        c,
-        '\u{1100}'..='\u{115F}'
-            | '\u{2329}'
-            | '\u{232A}'
-            | '\u{2E80}'..='\u{303E}'
-            | '\u{3040}'..='\u{A4CF}'
-            | '\u{AC00}'..='\u{D7A3}'
-            | '\u{F900}'..='\u{FAFF}'
-            | '\u{FE10}'..='\u{FE19}'
-            | '\u{FE30}'..='\u{FE6F}'
-            | '\u{FF01}'..='\u{FF60}'
-            | '\u{FFE0}'..='\u{FFE6}'
-            | '\u{20000}'..='\u{2FFFD}'
-            | '\u{30000}'..='\u{3FFFD}'
-    ) {
-        return 2;
-    }
-    // Emojis and miscellaneous wide symbols
-    if matches!(
-        c,
-        '\u{1F1E6}'..='\u{1F1FF}'
-            | '\u{1F300}'..='\u{1F5FF}'
-            | '\u{1F600}'..='\u{1F64F}'
-            | '\u{1F680}'..='\u{1F6FF}'
-            | '\u{1F700}'..='\u{1F77F}'
-            | '\u{1F780}'..='\u{1F7FF}'
-            | '\u{1F800}'..='\u{1F8FF}'
-            | '\u{1F900}'..='\u{1F9FF}'
-            | '\u{1FA00}'..='\u{1FA6F}'
-            | '\u{1FA70}'..='\u{1FAFF}'
-            | '\u{2600}'..='\u{26FF}'
-            | '\u{2700}'..='\u{27BF}'
-    ) {
-        return 2;
-    }
-    // Combining characters take 0 visual width
-    if matches!(
-        c,
-        '\u{0300}'..='\u{036F}'
-            | '\u{1DC0}'..='\u{1DFF}'
-            | '\u{20D0}'..='\u{20FF}'
-            | '\u{FE20}'..='\u{FE2F}'
-    ) {
-        return 0;
-    }
-    1
+    crate::width::char_width(c)
 }
 
 /// Returns the visual column width of an extended grapheme cluster.
+///
+/// Delegates to [`crate::width::grapheme_width`] and keeps a floor of `1` for
+/// any non-empty cluster so every rendered cluster owns at least one layout cell.
 #[must_use]
 pub fn grapheme_column_width(g: &str) -> usize {
     if g.is_empty() {
         return 0;
     }
-    // Emoji-presentation selector, combining enclosing keycap, or a pair of
-    // regional indicators (a flag) make a two-column cluster.
-    let regional_indicators = g
-        .chars()
-        .filter(|c| ('\u{1F1E6}'..='\u{1F1FF}').contains(c))
-        .count();
-    let is_lone_selector = g.chars().count() == 1;
-    if (!is_lone_selector && g.contains(['\u{FE0F}', '\u{20E3}'])) || regional_indicators >= 2 {
-        return 2;
-    }
-    let mut width = 0;
-    for c in g.chars() {
-        let cw = char_column_width(c);
-        if cw > width {
-            width = cw;
-        }
-    }
-    width.max(1)
+    crate::width::grapheme_width(g).max(1)
 }
 
 /// UI chrome degradation levels (F-031-STA-01).

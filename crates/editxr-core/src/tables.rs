@@ -95,28 +95,13 @@ pub struct CellCoord {
     pub col: usize,
 }
 
-/// Computes visual display width of text accounting for CJK and emojis.
+/// Computes visual display width of text as the sum of [`editxr_projection::width::grapheme_width`]
+/// over extended grapheme clusters.
 #[must_use]
 pub fn display_width(text: &str) -> usize {
-    text.chars()
-        .map(|ch| {
-            let u = ch as u32;
-            if (0x1100..=0x115F).contains(&u)
-                || (0x2E80..=0xA4CF).contains(&u)
-                || (0xAC00..=0xD7A3).contains(&u)
-                || (0xF900..=0xFAFF).contains(&u)
-                || (0xFE10..=0xFE19).contains(&u)
-                || (0xFE30..=0xFE6F).contains(&u)
-                || (0xFF00..=0xFF60).contains(&u)
-                || (0xFFE0..=0xFFE6).contains(&u)
-                || (0x1F300..=0x1F64F).contains(&u)
-                || (0x1F680..=0x1F6FF).contains(&u)
-            {
-                2
-            } else {
-                1
-            }
-        })
+    use editxr_projection::UnicodeSegmentation;
+    text.graphemes(true)
+        .map(editxr_projection::width::grapheme_width)
         .sum()
 }
 

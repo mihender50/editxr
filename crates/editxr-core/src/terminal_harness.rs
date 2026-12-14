@@ -36,142 +36,27 @@ impl Capability {
     }
 }
 
-/// Determines if a character is a zero-width formatter, combining mark, or control code.
-fn char_is_zero_width(c: char) -> bool {
-    matches!(c,
-        '\u{0000}'..='\u{001F}'
-        | '\u{007F}'..='\u{009F}'
-        | '\u{0300}'..='\u{036F}'
-        | '\u{1DC0}'..='\u{1DFF}'
-        | '\u{200B}'..='\u{200F}'
-        | '\u{2028}' | '\u{2029}'
-        | '\u{202A}'..='\u{202E}'
-        | '\u{2060}'..='\u{206F}'
-        | '\u{FE00}'..='\u{FE0F}'
-        | '\u{FEFF}'
-        | '\u{E0100}'..='\u{E01EF}'
-    )
-}
-
-/// Determines if a character belongs to CJK or East Asian Fullwidth blocks.
-fn char_is_cjk(c: char) -> bool {
-    matches!(c,
-        '\u{1100}'..='\u{115F}'
-        | '\u{2E80}'..='\u{A4CF}'
-        | '\u{AC00}'..='\u{D7A3}'
-        | '\u{F900}'..='\u{FAFF}'
-        | '\u{FE10}'..='\u{FE19}'
-        | '\u{FE30}'..='\u{FE6F}'
-        | '\u{FF01}'..='\u{FF60}'
-        | '\u{FFE0}'..='\u{FFE6}'
-        | '\u{20000}'..='\u{2FA1F}'
-        | '\u{30000}'..='\u{3134F}'
-    )
-}
-
-/// Determines if a character is an emoji, regional indicator, or wide symbol.
-fn char_is_emoji_or_wide(c: char) -> bool {
-    matches!(c,
-        '\u{1F1E6}'..='\u{1F1FF}'
-        | '\u{1F300}'..='\u{1F5FF}'
-        | '\u{1F600}'..='\u{1F64F}'
-        | '\u{1F680}'..='\u{1F6FF}'
-        | '\u{1F700}'..='\u{1F77F}'
-        | '\u{1F780}'..='\u{1F7FF}'
-        | '\u{1F800}'..='\u{1F8FF}'
-        | '\u{1F900}'..='\u{1F9FF}'
-        | '\u{1FA00}'..='\u{1FA6F}'
-        | '\u{1FA70}'..='\u{1FAFF}'
-        | '\u{2600}'..='\u{26FF}'
-        | '\u{2700}'..='\u{27BF}'
-    )
-}
-
-/// Determines if a character has East Asian Ambiguous width.
-fn char_is_ambiguous(c: char) -> bool {
-    matches!(c,
-        '\u{00A1}' | '\u{00A4}' | '\u{00A7}' | '\u{00A8}' | '\u{00AA}'
-        | '\u{00AD}'..='\u{00AE}'
-        | '\u{00B0}'..='\u{00B4}'
-        | '\u{00B6}'..='\u{00BA}'
-        | '\u{00BC}'..='\u{00BF}'
-        | '\u{00C6}' | '\u{00D0}' | '\u{00D7}' | '\u{00D8}'
-        | '\u{00DE}'..='\u{00E1}'
-        | '\u{00E6}' | '\u{00E8}'..='\u{00EA}' | '\u{00EC}'
-        | '\u{00F0}' | '\u{00F2}'..='\u{00F3}' | '\u{00F7}'..='\u{00FA}' | '\u{00FC}' | '\u{00FE}'
-        | '\u{0101}' | '\u{0111}' | '\u{0113}' | '\u{011B}' | '\u{0126}'..='\u{0127}'
-        | '\u{012B}' | '\u{0131}'..='\u{0133}' | '\u{0138}' | '\u{013F}'..='\u{0142}'
-        | '\u{0144}' | '\u{0148}'..='\u{014B}' | '\u{014D}' | '\u{0152}'..='\u{0153}'
-        | '\u{0166}'..='\u{0167}' | '\u{016B}' | '\u{01CE}' | '\u{01D0}' | '\u{01D2}'
-        | '\u{01D4}' | '\u{01D6}' | '\u{01D8}' | '\u{01DA}' | '\u{01DC}'
-        | '\u{0251}' | '\u{0261}' | '\u{02C4}' | '\u{02C7}' | '\u{02C9}'..='\u{02CB}'
-        | '\u{02CD}' | '\u{02D0}' | '\u{02D8}'..='\u{02DB}' | '\u{02DD}' | '\u{02DF}'
-        | '\u{0391}'..='\u{03A9}'
-        | '\u{03B1}'..='\u{03C9}'
-        | '\u{0400}'..='\u{04FF}'
-        | '\u{2010}' | '\u{2013}'..='\u{2016}' | '\u{2018}'..='\u{2019}' | '\u{201C}'..='\u{201D}'
-        | '\u{2020}'..='\u{2022}' | '\u{2024}'..='\u{2027}' | '\u{2030}' | '\u{2032}'..='\u{2033}'
-        | '\u{2035}' | '\u{203B}' | '\u{203E}' | '\u{2074}' | '\u{207F}'
-        | '\u{2081}'..='\u{2084}' | '\u{2103}' | '\u{2105}' | '\u{2109}' | '\u{2113}'
-        | '\u{2116}' | '\u{2121}'..='\u{2122}' | '\u{2126}' | '\u{212B}'
-        | '\u{2153}'..='\u{2154}' | '\u{215B}'..='\u{215E}'
-        | '\u{2160}'..='\u{216B}' | '\u{2170}'..='\u{2179}' | '\u{2189}'
-        | '\u{2190}'..='\u{2199}' | '\u{21B8}'..='\u{21B9}' | '\u{21D2}' | '\u{21D4}' | '\u{21E7}'
-        | '\u{2200}' | '\u{2202}'..='\u{2203}' | '\u{2207}'..='\u{2208}' | '\u{220B}'
-        | '\u{220F}' | '\u{2211}' | '\u{2215}' | '\u{221A}' | '\u{221D}'..='\u{2220}'
-        | '\u{2223}' | '\u{2225}' | '\u{2227}'..='\u{222C}' | '\u{222E}'
-        | '\u{2234}'..='\u{2237}' | '\u{223C}'..='\u{223D}' | '\u{2248}' | '\u{224C}'
-        | '\u{2252}' | '\u{2260}'..='\u{2261}' | '\u{2264}'..='\u{2267}' | '\u{226A}'..='\u{226B}'
-        | '\u{226E}'..='\u{226F}' | '\u{2282}'..='\u{2283}' | '\u{2286}'..='\u{2287}'
-        | '\u{2295}' | '\u{2299}' | '\u{22A5}' | '\u{22BF}'
-        | '\u{2312}' | '\u{2460}'..='\u{24E9}' | '\u{24EB}'..='\u{24FF}'
-        | '\u{2500}'..='\u{257F}'
-        | '\u{2580}'..='\u{259F}'
-        | '\u{25A0}'..='\u{25FF}'
-    )
-}
-
 /// Computes the terminal column display width of an extended grapheme cluster.
+///
+/// Delegates to [`editxr_projection::width::grapheme_width`] for `0`, `1`, and `2`,
+/// applying `policy` only when the cluster's base width is `1` and it contains an
+/// East Asian Ambiguous scalar ([`editxr_projection::width::is_east_asian_ambiguous`]).
 #[must_use]
 pub fn grapheme_width(g: &str, policy: AmbiguousWidth) -> u8 {
-    if g.is_empty() {
-        return 0;
-    }
-    let has_vs16 = g.contains('\u{FE0F}');
-    let mut has_cjk = false;
-    let mut has_emoji = false;
-    let mut has_ambiguous = false;
-    let mut all_zero_width = true;
-
-    for c in g.chars() {
-        if char_is_zero_width(c) {
-            continue;
+    match editxr_projection::width::grapheme_width(g) {
+        0 => 0,
+        1 => {
+            if matches!(policy, AmbiguousWidth::Wide)
+                && g.chars()
+                    .any(editxr_projection::width::is_east_asian_ambiguous)
+            {
+                2
+            } else {
+                1
+            }
         }
-        all_zero_width = false;
-        if char_is_cjk(c) {
-            has_cjk = true;
-        }
-        if char_is_emoji_or_wide(c) {
-            has_emoji = true;
-        }
-        if char_is_ambiguous(c) {
-            has_ambiguous = true;
-        }
+        _ => 2,
     }
-
-    if all_zero_width {
-        return 0;
-    }
-    if has_cjk || has_emoji || (has_vs16 && !g.is_ascii()) {
-        return 2;
-    }
-    if has_ambiguous {
-        return match policy {
-            AmbiguousWidth::Narrow => 1,
-            AmbiguousWidth::Wide => 2,
-        };
-    }
-    1
 }
 
 /// Renders the current state into a frame under the default `AmbiguousWidth::Narrow` policy.

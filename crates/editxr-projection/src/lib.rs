@@ -28,10 +28,16 @@ pub mod code_fence;
 /// Terminal resize and viewport reflow (F-031).
 pub mod reflow;
 
+/// Single workspace display-width table shared by tables, reflow, and terminal projection.
+pub mod width;
+
 #[cfg(test)]
 mod grapheme_kernel_tests;
 
 #[cfg(test)]
 mod reflow_tests;
+
+#[cfg(test)]
+mod width_tests;
 
 pub use unicode_segmentation::UnicodeSegmentation;
