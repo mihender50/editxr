@@ -954,6 +954,24 @@ impl CommandPalette {
             required_capability: None,
         });
 
+        // find-replace1 (#1328): the Find prompt with its Replace field. Appended so the
+        // existing catalogue order is retained; palette only, no default keybinding.
+        // LIMIT: two fixed built-in rows per catalog construction; runtime input cannot grow them.
+        for (id, title) in [
+            ("find.replace", "Find and Replace"),
+            ("find.replace_all", "Replace All"),
+        ] {
+            list.push(PaletteCommand {
+                id: id.into(),
+                title: title.into(),
+                category: CommandCategory::Edit,
+                keybinding: None,
+                is_enabled: true,
+                disabled_reason: None,
+                required_capability: None,
+            });
+        }
+
         // F-060 (#1248): opt-in browser editing commands are only present when `--web` is active
         // so `--web`-off catalogs and filters (e.g. `"link"`) stay byte-identical (F-060-OPT-01).
         if self.web_active {
@@ -983,6 +1001,7 @@ mod f10d_catalog_tests {
     use super::{CommandCategory, CommandPalette, PaletteContext};
 
     // traceability: untraced - #253 F10d discoverability; F-029-EVT-01 features.yaml row blocked (spec/** protected)
+    // mutant: title the find.replace palette row "Replace" in build_commands; the query "Find" then has one hit, not Find followed by Find and Replace.
     #[test]
     fn palette_catalog_lists_find_undo_redo_and_quit() {
         let mut palette = CommandPalette::new();
@@ -1006,10 +1025,20 @@ mod f10d_catalog_tests {
         for (title, id, key, category) in want {
             palette.set_query(title);
             let matches = palette.filtered_commands();
+            // find-replace1 (#1328): "Find and Replace" also contains the word, after Find.
+            let also: &[&str] = if title == "Find" {
+                &["find.replace"]
+            } else {
+                &[]
+            };
             assert_eq!(
-                matches.len(),
-                1,
-                "{title} must be a single palette hit, got {matches:?}"
+                matches
+                    .iter()
+                    .skip(1)
+                    .map(|c| c.id.as_str())
+                    .collect::<Vec<_>>(),
+                also,
+                "{title} must be the first palette hit, got {matches:?}"
             );
             assert_eq!(matches[0].title, title);
             assert_eq!(matches[0].id, id);

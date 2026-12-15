@@ -101,7 +101,10 @@ Each item names the palette command or key that reaches it. Keys are in
   `Edit: Select Previous Occurrence` (raw source view).
 - **Find.** Ctrl+F opens `Search:` (up to 256 UTF-8 bytes); Enter, Down, or
   Ctrl+N jumps to the next match and Up or Ctrl+P jumps to the previous match.
-  Find has no replace, go-to-line or regex mode.
+  The palette commands `Find and Replace` and `Replace All` add a `Replace with:`
+  field (Tab switches field): Enter there replaces the match at the caret with
+  the literal text, Alt+Enter replaces every match as one undo step.
+  Find has no go-to-line or regex mode.
 - **Front matter.** YAML (`---`) and TOML (`+++`) front matter blocks at the top
   of a file are kept as canonical source. The palette command `Edit front matter`
   jumps the caret to the first raw front-matter content line (or reports if the
@@ -451,7 +454,7 @@ binary.
 - Windows is not built or tested in CI, and the local socket is Unix-only.
 - The document canvas uses the terminal's default colours; select a matching
   terminal background for the light or high-contrast theme.
-- Find has no replace, go-to-line or regex.
+- Find has no go-to-line or regex; replace is literal text only.
 - Export and the HTML preview refuse documents over 64 KiB. Reload after an
   external change reads at most 1 MiB of UTF-8; larger files keep your buffer and
   report `Reload failed`.

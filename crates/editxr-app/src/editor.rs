@@ -54,8 +54,8 @@ use editxr_core::{
 };
 use editxr_document::{
     Affinity, Anchor, AnchorId, AnchorRange, AnchorRef, AnchorResolver, AnchorTable,
-    BufferRevision, ClientId, DocumentState, EditOp, LogicalPosition, MutationOrigin, Transaction,
-    TransactionId, TransactionMetadata,
+    BufferRevision, ClientId, DocumentState, EditOp, LineEnding, LogicalPosition, MutationOrigin,
+    Transaction, TransactionId, TransactionMetadata,
 };
 use editxr_ipc::{AgentAuditManager, AuditCategory, AuditEventInput, RetentionPolicy};
 use editxr_terminal::{poll_input, read_input, CrosstermRenderer, TerminalSession};
@@ -497,6 +497,10 @@ struct EditorApp {
     /// Query typed into the Find prompt, and whether it is up (F-036). `Some`
     /// means the prompt is open, the same shape as `save_as_destination`.
     find_query: Option<String>,
+    /// The Replace half of the Find prompt (find-replace1). `Some` only while
+    /// `find_query` is `Some` and the prompt was opened by `Find and Replace` or
+    /// `Replace All`; plain Find leaves it `None`.
+    find_replace: Option<ReplaceField>,
     /// The rendered, redacted System Doctor report (F-050), and whether the
     /// overlay is up. `Some` means the doctor overlay is up, the same shape
     /// as `save_as_destination` and `find_query`.
@@ -1170,6 +1174,7 @@ impl EditorApp {
             last_export_receipt: None,
             html_preview: html_preview::HtmlPreviewState::new(),
             find_query: None,
+            find_replace: None,
             doctor_report: None,
             audit_manager: AgentAuditManager::new(RetentionPolicy::default()),
             audit_report: None,
@@ -4291,10 +4296,25 @@ impl EditorApp {
         }
         if find::find_intent_for_key(key).is_some() {
             self.find_query = Some(String::new());
+            self.find_replace = None;
             self.find_notice = None;
             return true;
         }
         false
+    }
+
+    /// Opens the Find prompt with its Replace field (find-replace1). `all` is the
+    /// `Replace All` command: Enter in the Replace field then replaces every match.
+    fn open_find_replace(&mut self, all: bool) {
+        self.find_query = Some(String::new());
+        self.find_replace = Some(ReplaceField {
+            text: String::new(),
+            focused: false,
+            all,
+            inserted: Vec::new(),
+            session: None,
+        });
+        self.find_notice = None;
     }
 
     /// The Find prompt's lines. Separate from `render_frame` so that function
@@ -4302,6 +4322,27 @@ impl EditorApp {
     /// mirroring [`Self::save_as_prompt_lines`].
     fn find_prompt_lines(&self) -> Vec<String> {
         let typed = self.find_query.clone().unwrap_or_default();
+        if let Some(field) = &self.find_replace {
+            let mark = |focused: bool| if focused { "*" } else { "" };
+            let hint = if field.all {
+                "Tab switches field, Enter in Replace replaces all, Esc closes."
+            } else {
+                "Tab switches field, Enter in Replace replaces one, Alt+Enter all."
+            };
+            return vec![
+                if field.all {
+                    "Replace All"
+                } else {
+                    "Find and Replace"
+                }
+                .to_owned(),
+                String::new(),
+                format!("Search{}: {typed}", mark(!field.focused)),
+                format!("Replace with{}: {}", mark(field.focused), field.text),
+                String::new(),
+                self.find_notice.clone().unwrap_or_else(|| hint.to_owned()),
+            ];
+        }
         vec![
             "Find".to_owned(),
             String::new(),
@@ -4316,8 +4357,9 @@ impl EditorApp {
     /// One key of the Find prompt, decided by [`editxr_core::find`] so the
     /// editor and any future reducer cannot drift on what a key means here.
     ///
-    /// Find never mutates the document: no transaction is opened, so the rope
-    /// and the revision never move. On `Confirm` the prompt stays open rather
+    /// Find itself never mutates the document: no transaction is opened, so the
+    /// rope and the revision never move (only the Replace field's Enter and
+    /// Alt+Enter edit, in `handle_replace_key`). On `Confirm` the prompt stays open rather
     /// than closing, which is what lets repeated Enter walk successive matches.
     fn handle_find_key(&mut self, key: &str) {
         let key = if matches!(key, "ctrl+g" | "ctrl+c") {
@@ -4336,9 +4378,13 @@ impl EditorApp {
         } else {
             key
         };
+        if self.handle_replace_key(key, &typed) {
+            return;
+        }
         match find::prompt_step_for_key(key, &typed) {
             FindStep::Cancel => {
                 self.find_query = None;
+                self.find_replace = None;
                 self.find_notice = None;
             }
             FindStep::Edit(next) => {
@@ -4347,16 +4393,7 @@ impl EditorApp {
                 self.find_notice = None;
             }
             FindStep::Ignore => {
-                // Printable one-char / named-space refused solely by the UTF-8
-                // query byte cap (same grammar as prompt_step_for_key).
-                let overflow = match key {
-                    "space" => typed.len() >= find::MAX_FIND_QUERY_BYTES,
-                    other if other.chars().count() == 1 && !other.chars().any(char::is_control) => {
-                        typed.len() + other.len() > find::MAX_FIND_QUERY_BYTES
-                    }
-                    _ => false,
-                };
-                if overflow {
+                if find_prompt_key_overflows(key, &typed) {
                     self.find_notice = Some("Find query limit: 256 UTF-8 bytes".to_owned());
                 }
             }
@@ -4398,6 +4435,279 @@ impl EditorApp {
                 self.find_notice = Some(notice);
             }
         }
+    }
+
+    /// One key of the Replace half of the Find prompt (find-replace1). Returns
+    /// whether the key was consumed; every other key keeps its Find meaning, so
+    /// Down, Up and Esc still walk the matches and close the prompt.
+    fn handle_replace_key(&mut self, key: &str, query: &str) -> bool {
+        // Taken out for the length of the key, so the replace below can borrow
+        // the editor; put back before returning.
+        let Some(mut field) = self.find_replace.take() else {
+            return false;
+        };
+        let consumed = match key {
+            "tab" => {
+                field.focused = !field.focused;
+                true
+            }
+            "alt+enter" => {
+                self.replace_all(query, &field.text);
+                true
+            }
+            "enter" if field.focused => {
+                if field.all {
+                    self.replace_all(query, &field.text);
+                } else {
+                    self.replace_one(query, &mut field);
+                }
+                true
+            }
+            _ if field.focused => match find::prompt_step_for_key(key, &field.text) {
+                FindStep::Edit(next) => {
+                    field.text = next;
+                    self.find_notice = None;
+                    true
+                }
+                FindStep::Ignore => {
+                    if find_prompt_key_overflows(key, &field.text) {
+                        self.find_notice = Some("Replace text limit: 256 UTF-8 bytes".to_owned());
+                    }
+                    true
+                }
+                FindStep::Cancel | FindStep::Confirm | FindStep::Previous => false,
+            },
+            _ => false,
+        };
+        self.find_replace = Some(field);
+        consumed
+    }
+
+    /// Why a replace cannot run at all, before any match is looked up
+    /// (find-replace1 item 5). `None` when it may proceed.
+    fn replace_refusal(&self, query: &str) -> Option<&'static str> {
+        if self.readonly {
+            Some("Replace refused: document is read-only")
+        } else if self.selection_anchor_row.is_some() || self.has_secondary_cursors() {
+            Some("Replace refused: clear selection and extra cursors first")
+        } else if query.is_empty() {
+            Some("Replace refused: empty find text")
+        } else {
+            None
+        }
+    }
+
+    /// The paste path's size rule (`handle_paste`: `paste_limit_bytes`), applied to
+    /// the bytes one replace inserts. `None` when they fit.
+    fn replace_size_refusal(&self, inserted: usize) -> Option<String> {
+        (inserted > self.paste_limit_bytes).then(|| {
+            format!(
+                "Replace refused: {inserted} bytes is over the {} byte paste limit (EDITXR_PASTE_LIMIT)",
+                self.paste_limit_bytes
+            )
+        })
+    }
+
+    /// Replaces the match at or after the caret (the first match when none
+    /// follows) with the replacement text, then moves to the next match.
+    ///
+    /// The count and the next match come from the match list of the text
+    /// BEFORE this edit, so the text just inserted is not searched. Text
+    /// inserted by earlier replaces with the same query and replacement
+    /// (`ReplaceField::inserted`) is not a match either, so repeated Enter
+    /// stops at `Replace: no match` instead of wrapping onto its own output.
+    fn replace_one(&mut self, query: &str, field: &mut ReplaceField) {
+        if let Some(refusal) = self.replace_refusal(query) {
+            self.find_notice = Some(refusal.to_owned());
+            return;
+        }
+        let session = (
+            query.to_owned(),
+            field.text.clone(),
+            self.editor_state.document.revision(),
+        );
+        // Bounded: `inserted` restarts when the query, the replacement or the
+        // document changed since the last replace, and at MAX_FIND_MATCHES.
+        if field.session.as_ref() != Some(&session)
+            || field.inserted.len() >= editxr_core::find_replace::MAX_FIND_MATCHES
+        {
+            field.inserted.clear();
+        }
+        let replacement = session.1;
+        let caret = self.current_byte_offset();
+        let (found, more) = replace_matches(self.editor_state.document.rope(), query);
+        let matches: Vec<_> = found
+            .into_iter()
+            .filter(|found| !overlaps_inserted(&field.inserted, found))
+            .collect();
+        let Some(index) = matches
+            .iter()
+            .position(|found| found.start >= caret)
+            .or((!matches.is_empty()).then_some(0))
+        else {
+            self.find_notice = Some("Replace: no match".to_owned());
+            return;
+        };
+        if let Some(refusal) = self.replace_size_refusal(replacement.len()) {
+            self.find_notice = Some(refusal);
+            return;
+        }
+        let target = matches[index].clone();
+        if !self.commit_replace(target.start, target.end, &replacement, "replace") {
+            self.find_notice = Some("Replace refused: the edit was not accepted".to_owned());
+            return;
+        }
+        // Offsets after the target move by the change in length.
+        let moved = |offset: usize| offset + replacement.len() - target.len();
+        for range in &mut field.inserted {
+            if range.start >= target.end {
+                *range = moved(range.start)..moved(range.end);
+            }
+        }
+        let at = field
+            .inserted
+            .partition_point(|range| range.start < target.start);
+        // Bounded: cleared above once it holds MAX_FIND_MATCHES ranges.
+        field
+            .inserted
+            .insert(at, target.start..target.start + replacement.len());
+        field.session = Some((
+            session.0,
+            replacement.clone(),
+            self.editor_state.document.revision(),
+        ));
+        // Next: the match after the replaced one, else the first one (wrapped);
+        // with none left the caret stays after the replacement.
+        let next = matches
+            .get(index + 1)
+            .map(|next| moved(next.start))
+            .or_else(|| (index > 0).then(|| matches[0].start));
+        if let Some(next) = next {
+            let (row, col) = find::row_col_for_byte(self.editor_state.document.rope(), next);
+            self.cursor_row = row;
+            self.cursor_col = col;
+            self.goal_screen_col = None;
+        }
+        let plus = if more { "+" } else { "" };
+        self.find_notice = Some(format!("Replaced 1; {}{plus} left", matches.len() - 1));
+    }
+
+    /// Replaces every match of `query` as ONE transaction (one revision, one undo
+    /// step) and leaves the caret at the start of the last replacement.
+    ///
+    /// The matches are those of the text as it is now; the replacement is never
+    /// searched. A transaction carries at most `MAX_OPS_PER_TRANSACTION` (256)
+    /// operations and a search returns up to `MAX_FIND_MATCHES` (10,000), so
+    /// neighbouring matches share one operation: it replaces the span from the
+    /// first of them to the last with new text that keeps every byte between
+    /// them. The document rewrites line endings in inserted text to its dominant
+    /// style, so a span never crosses a line ending of the other style (a
+    /// mixed-ending file); such a file with more than 256 spans is refused.
+    fn replace_all(&mut self, query: &str, replacement: &str) {
+        if let Some(refusal) = self.replace_refusal(query) {
+            self.find_notice = Some(refusal.to_owned());
+            return;
+        }
+        let rope = self.editor_state.document.rope();
+        let (matches, more) = replace_matches(rope, query);
+        if more {
+            self.find_notice =
+                Some("Replace All refused: more matches than the search limit".to_owned());
+            return;
+        }
+        let count = matches.len();
+        if count == 0 {
+            self.find_notice = Some("Replace: no match".to_owned());
+            return;
+        }
+        if let Some(refusal) = self.replace_size_refusal(count.saturating_mul(replacement.len())) {
+            self.find_notice = Some(refusal);
+            return;
+        }
+        let crlf = rope.line_endings().dominant() == LineEnding::CrLf;
+        // (start, end, new text) per span, in document order.
+        let mut spans: Vec<(usize, usize, String)> = Vec::new();
+        for found in &matches {
+            let joined = spans.last_mut().and_then(|(_, end, text)| {
+                let kept = rope.slice_to_string(*end..found.start).ok()?;
+                keeps_line_endings(&kept, crlf).then(|| {
+                    text.push_str(&kept);
+                    text.push_str(replacement);
+                    *end = found.end;
+                })
+            });
+            if joined.is_none() {
+                // Bounded: at most one span per match, and matches are capped
+                // at MAX_FIND_MATCHES.
+                spans.push((found.start, found.end, replacement.to_owned()));
+            }
+        }
+        if spans.len() > editxr_document::MAX_OPS_PER_TRANSACTION {
+            self.find_notice = Some(
+                "Replace All refused: mixed line endings split the matches into too many edits"
+                    .to_owned(),
+            );
+            return;
+        }
+        // Where the last replacement starts once every span is applied.
+        let mut caret = 0;
+        let mut grown = 0;
+        let mut shrunk = 0;
+        for (start, end, text) in &spans {
+            caret = start + grown - shrunk + text.len() - replacement.len();
+            grown += text.len();
+            shrunk += end - start;
+        }
+        let rev = self.editor_state.document.revision();
+        let mut anchors = Vec::with_capacity(spans.len() * 2);
+        let mut ops = Vec::with_capacity(spans.len());
+        // Back to front, so no operation moves the range of one still to run.
+        for (index, (start, end, text)) in spans.into_iter().enumerate().rev() {
+            // Anchor ids repeat from one Replace All to the next, so the anchor
+            // table holds at most 2 * MAX_OPS_PER_TRANSACTION of them.
+            let start_id = AnchorId(format!("replace_all_{index}_start"));
+            let end_id = AnchorId(format!("replace_all_{index}_end"));
+            for (id, offset) in [(&start_id, start), (&end_id, end)] {
+                anchors.push(Anchor {
+                    id: id.clone(),
+                    affinity: Affinity::Before,
+                    position: LogicalPosition::ByteOffset(offset),
+                });
+            }
+            let range = AnchorRange {
+                start: AnchorRef {
+                    anchor_id: start_id,
+                    affinity: Affinity::Before,
+                },
+                end: AnchorRef {
+                    anchor_id: end_id,
+                    affinity: Affinity::After,
+                },
+            };
+            // Bounded: one operation per span, and spans.len() was checked
+            // against MAX_OPS_PER_TRANSACTION above.
+            ops.push(if text.is_empty() {
+                EditOp::DeleteRange { range }
+            } else {
+                EditOp::ReplaceRange { range, text }
+            });
+        }
+        let transaction = Transaction {
+            id: TransactionId(format!("replace_all-{}", rev.get())),
+            origin: MutationOrigin::HumanInput,
+            base_revision: rev,
+            ops,
+            metadata: TransactionMetadata::default(),
+        };
+        if !self.commit_semantic_edit(transaction, anchors) {
+            self.find_notice = Some("Replace refused: the edit was not accepted".to_owned());
+            return;
+        }
+        let (row, col) = find::row_col_for_byte(self.editor_state.document.rope(), caret);
+        self.cursor_row = row;
+        self.cursor_col = col;
+        self.goal_screen_col = None;
+        self.find_notice = Some(format!("Replaced {count}"));
     }
 
     /// Handles a key while the doctor overlay is up, returning whether it did.
@@ -6529,6 +6839,8 @@ impl EditorApp {
                         "find.open" => {
                             let _ = self.try_find_key("ctrl+f");
                         }
+                        "find.replace" => self.open_find_replace(false),
+                        "find.replace_all" => self.open_find_replace(true),
                         "history.undo" => self.apply_history(HistoryIntent::Undo),
                         "history.redo" => self.apply_history(HistoryIntent::Redo),
                         "image.insert_reference" => {
@@ -11024,6 +11336,77 @@ enum CloseAfterSave {
     Waiting,
 }
 
+/// The Replace half of the Find prompt (find-replace1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ReplaceField {
+    /// The replacement, a plain string: no escapes and no capture references.
+    text: String,
+    /// Whether typing goes to this field instead of the search text.
+    focused: bool,
+    /// Opened by `Replace All`: Enter in this field replaces every match.
+    all: bool,
+    /// Where one-at-a-time replaces put their text, as byte ranges of the
+    /// document as it is now, sorted and disjoint. Valid for `session` only.
+    inserted: Vec<std::ops::Range<usize>>,
+    /// The query, the replacement and the document revision `inserted` belongs to.
+    session: Option<(String, String, BufferRevision)>,
+}
+
+/// Whether `found` shares a byte with text a one-at-a-time replace inserted
+/// (`inserted` is sorted and disjoint).
+fn overlaps_inserted(inserted: &[std::ops::Range<usize>], found: &std::ops::Range<usize>) -> bool {
+    let at = inserted.partition_point(|range| range.end <= found.start);
+    inserted
+        .get(at)
+        .is_some_and(|range| range.start < found.end)
+}
+
+/// The matches of `query` as byte ranges of the rope's text, and whether the
+/// search stopped at its cap.
+///
+/// `find_canonical_matches_capped` searches `DocumentRope::to_bytes`, which
+/// starts with the byte-order mark when the file has one, so its offsets are
+/// that much too large for the rope; this takes the mark's length off. (Find's
+/// own caret placement has the same offset in such a file; that is main's
+/// behaviour and is left as it is here.)
+fn replace_matches(
+    rope: &editxr_document::DocumentRope,
+    query: &str,
+) -> (Vec<std::ops::Range<usize>>, bool) {
+    let mark = rope.encoding().bom_bytes().len();
+    let found = find_canonical_matches_capped(rope, query);
+    let matches = found
+        .matches
+        .iter()
+        .filter(|found| found.byte_start >= mark)
+        .map(|found| found.byte_start - mark..found.byte_end - mark)
+        .collect();
+    (matches, found.truncated)
+}
+
+/// Whether `kept`, inserted again as part of a Replace All span, comes back
+/// byte for byte: the document rewrites every line ending in inserted text to
+/// its dominant style (`crlf`, else LF), so `kept` must hold no other style.
+fn keeps_line_endings(kept: &str, crlf: bool) -> bool {
+    if crlf {
+        kept.replace("\r\n", "").find('\n').is_none()
+    } else {
+        !kept.contains("\r\n")
+    }
+}
+
+/// Whether `key` is a printable key the Find prompt refused only because `typed`
+/// is at the `MAX_FIND_QUERY_BYTES` cap (the grammar of `find::prompt_step_for_key`).
+fn find_prompt_key_overflows(key: &str, typed: &str) -> bool {
+    match key {
+        "space" => typed.len() >= find::MAX_FIND_QUERY_BYTES,
+        other if other.chars().count() == 1 && !other.chars().any(char::is_control) => {
+            typed.len() + other.len() > find::MAX_FIND_QUERY_BYTES
+        }
+        _ => false,
+    }
+}
+
 /// Builds the exact `next_event` closure [`run_interactive`] hands to
 /// [`loop_step`]: wait up to the budget [`loop_step`] computes via `poll`,
 /// then read via `read` only when something arrived within it. Factored out
@@ -12167,6 +12550,9 @@ mod tab_switch_alt_arrows_tests;
 
 #[cfg(test)]
 mod link_edit_tests;
+
+#[cfg(test)]
+mod find_replace_tests;
 
 #[cfg(test)]
 mod file_link_tests;
@@ -26567,12 +26953,25 @@ after
     }
 
     // traceability: untraced - #253 F10d Find via palette; F-029-EVT-01 features.yaml row blocked (spec/** protected)
+    // mutant: title the find.replace palette row "Replace" in build_commands; the query "Find" then has one hit, not Find followed by Find and Replace.
     #[test]
     fn palette_find_opens_the_existing_find_prompt() {
         let (mut app, _dir) = create_test_app("Alpha\n");
-        run_palette_command(&mut app, "Find");
+        // find-replace1 (#1328): "Find and Replace" also matches the word; Find
+        // stays the first, selected row.
+        app.handle_key("ctrl+p");
+        app.command_palette.set_query("Find");
+        let ids: Vec<&str> = app
+            .command_palette
+            .filtered_commands()
+            .iter()
+            .map(|c| c.id.as_str())
+            .collect();
+        assert_eq!(ids, ["find.open", "find.replace"]);
+        app.handle_key("enter");
+        assert!(!app.command_palette.is_open());
         assert!(
-            app.find_query.is_some(),
+            app.find_query.is_some() && app.find_replace.is_none(),
             "palette Find must open the same Find prompt as ctrl+f"
         );
     }
