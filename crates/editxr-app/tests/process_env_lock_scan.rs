@@ -1,6 +1,10 @@
 //! R8 (`test-env-lock-shared1`, #1318): source scan over `crates/editxr-app/src`
 //! refusing direct `std::env::set_var`, `std::env::remove_var`, and
 //! `std::env::set_current_dir` calls outside `editxr-testkit::ProcessEnvLock`.
+//!
+//! It is a tripwire over tokens, not name resolution: besides the spelled-out
+//! `std::env::set_var` it follows an `as` alias of the module and, once a file
+//! glob-imports it, bare `set_var(` calls in that file.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -189,6 +193,9 @@ enum Token {
     ColonColon,
     LBrace,
     RBrace,
+    Dot,
+    LParen,
+    Star,
     Other,
 }
 
@@ -211,6 +218,18 @@ fn tokenize(stripped: &str) -> Vec<Token> {
             b':' if i + 1 < len && bytes[i + 1] == b':' => {
                 tokens.push(Token::ColonColon);
                 i += 2;
+            }
+            b'.' => {
+                tokens.push(Token::Dot);
+                i += 1;
+            }
+            b'(' => {
+                tokens.push(Token::LParen);
+                i += 1;
+            }
+            b'*' => {
+                tokens.push(Token::Star);
+                i += 1;
             }
             b'{' => {
                 tokens.push(Token::LBrace);
@@ -238,17 +257,107 @@ fn tokenize(stripped: &str) -> Vec<Token> {
     tokens
 }
 
+fn is_ident(token: Option<&Token>, text: &str) -> bool {
+    matches!(token, Some(Token::Ident(name, _)) if name == text)
+}
+
+/// Index just past the `}` that closes the `{` at `open`, or the end of the stream.
+fn group_end(tokens: &[Token], open: usize) -> usize {
+    let mut depth = 0usize;
+    for (offset, token) in tokens[open..].iter().enumerate() {
+        match token {
+            Token::LBrace => depth += 1,
+            Token::RBrace => {
+                depth -= 1;
+                if depth == 0 {
+                    return open + offset + 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    tokens.len()
+}
+
+/// The names that stand for `std::env` in this file: `env` itself and every
+/// alias (`use std::env as e;`, `use std::{env as e};`, `use std::env::{self as e};`,
+/// and an alias of an alias). A per-file name scan, not name resolution.
+fn env_roots(tokens: &[Token]) -> Vec<String> {
+    let mut roots = vec!["env".to_owned()];
+    loop {
+        let before = roots.len();
+        for i in 0..tokens.len() {
+            let Some(Token::Ident(root, _)) = tokens.get(i) else {
+                continue;
+            };
+            if !roots.contains(root) {
+                continue;
+            }
+            // `env as alias`
+            let mut aliased = Vec::new();
+            if is_ident(tokens.get(i + 1), "as") {
+                if let Some(Token::Ident(alias, _)) = tokens.get(i + 2) {
+                    aliased.push(alias.clone());
+                }
+            }
+            // `env::{ ..., self as alias, ... }`
+            if matches!(tokens.get(i + 1), Some(Token::ColonColon))
+                && matches!(tokens.get(i + 2), Some(Token::LBrace))
+            {
+                let end = group_end(tokens, i + 2);
+                for j in i + 3..end {
+                    if is_ident(tokens.get(j), "self") && is_ident(tokens.get(j + 1), "as") {
+                        if let Some(Token::Ident(alias, _)) = tokens.get(j + 2) {
+                            aliased.push(alias.clone());
+                        }
+                    }
+                }
+            }
+            for alias in aliased {
+                if alias != "_" && !roots.contains(&alias) {
+                    roots.push(alias);
+                }
+            }
+        }
+        if roots.len() == before {
+            return roots;
+        }
+    }
+}
+
+/// Whether the file glob-imports the environment module: `use std::env::*;`,
+/// `use e::*;` for an alias, or a `*` inside `env::{ ... }`.
+fn has_glob_import(tokens: &[Token], roots: &[String]) -> bool {
+    (0..tokens.len()).any(|i| {
+        let Some(Token::Ident(root, _)) = tokens.get(i) else {
+            return false;
+        };
+        if !roots.contains(root) || !matches!(tokens.get(i + 1), Some(Token::ColonColon)) {
+            return false;
+        }
+        match tokens.get(i + 2) {
+            Some(Token::Star) => true,
+            Some(Token::LBrace) => {
+                let end = group_end(tokens, i + 2);
+                (i + 3..end).any(|j| matches!(tokens.get(j), Some(Token::Star)))
+            }
+            _ => false,
+        }
+    })
+}
+
 fn scan_source(rel_path: &str, source: &str) -> Vec<Finding> {
     let stripped = strip_comments_and_literals(source);
     let tokens = tokenize(&stripped);
+    let roots = env_roots(&tokens);
     let mut findings = Vec::new();
     let mut i = 0;
 
     while i < tokens.len() {
-        // Match `env :: <forbidden>` (covers `std::env::set_var`, `::std::env::set_var`,
+        // Match `<env or alias> :: <forbidden>` (covers `std::env::set_var`, `::std::env::set_var`,
         // `env::set_var`, `use std::env::set_var;`, etc.) or `env :: { ... <forbidden> ... }`.
         if let Token::Ident(name, _) = &tokens[i] {
-            if name == "env" && matches!(tokens.get(i + 1), Some(Token::ColonColon)) {
+            if roots.contains(name) && matches!(tokens.get(i + 1), Some(Token::ColonColon)) {
                 match tokens.get(i + 2) {
                     Some(Token::Ident(item, item_line)) => {
                         if let Some(&forbidden) = FORBIDDEN_ITEMS.iter().find(|&&f| f == item) {
@@ -277,7 +386,11 @@ fn scan_source(rel_path: &str, source: &str) -> Vec<Finding> {
                                         });
                                     }
                                 }
-                                Token::ColonColon | Token::Other => {}
+                                Token::ColonColon
+                                | Token::Dot
+                                | Token::LParen
+                                | Token::Star
+                                | Token::Other => {}
                             }
                             j += 1;
                         }
@@ -289,6 +402,31 @@ fn scan_source(rel_path: &str, source: &str) -> Vec<Finding> {
         i += 1;
     }
 
+    // After a glob import the mutators are bare names: flag a call
+    // `set_var(` that is not a method (`x.set_var(`), not another path
+    // (`other::set_var(`) and not a definition (`fn set_var(`).
+    if has_glob_import(&tokens, &roots) {
+        for (at, token) in tokens.iter().enumerate() {
+            let Token::Ident(name, line) = token else {
+                continue;
+            };
+            let Some(&forbidden) = FORBIDDEN_ITEMS.iter().find(|&&f| f == name) else {
+                continue;
+            };
+            let previous = at.checked_sub(1).and_then(|p| tokens.get(p));
+            let is_call = matches!(tokens.get(at + 1), Some(Token::LParen));
+            let is_other_path = matches!(previous, Some(Token::ColonColon | Token::Dot));
+            if is_call && !is_other_path && !is_ident(previous, "fn") {
+                findings.push(Finding {
+                    file: rel_path.to_owned(),
+                    line: *line,
+                    symbol: forbidden,
+                });
+            }
+        }
+    }
+
+    findings.sort_by_key(|finding| finding.line);
     findings
 }
 
@@ -405,4 +543,129 @@ fn ok<'a>(s: &'a str, mut lock: editxr_testkit::ProcessEnvLock) {
 ";
     let findings = scan_source("crates/editxr-app/src/clean.rs", sample);
     assert_eq!(findings, Vec::new());
+}
+
+fn finding(line: usize, symbol: &'static str) -> Finding {
+    Finding {
+        file: "crates/editxr-app/src/alias.rs".to_owned(),
+        line,
+        symbol,
+    }
+}
+
+// traceability: untraced - PEL-01 (#1318 P3): the R8 scan also follows an aliased `std::env` module (test-env-lock-shared1).
+// mutant: make `env_roots` return only `env` (the early return when no alias was added), so aliases are never followed.
+#[test]
+fn scan_catches_calls_through_an_aliased_env_module() {
+    let sample = "\
+use std::env as e;
+use std::{env as environ, fs};
+use std::env::{self as shell, var};
+fn bad() {
+    e::set_var(\"K\", \"V\");
+    environ::remove_var(\"K\");
+    shell::set_current_dir(\"/\").unwrap();
+    e::{remove_var};
+}
+";
+    let findings = scan_source("crates/editxr-app/src/alias.rs", sample);
+    assert_eq!(
+        findings,
+        vec![
+            finding(5, "set_var"),
+            finding(6, "remove_var"),
+            finding(7, "set_current_dir"),
+            finding(8, "remove_var"),
+        ]
+    );
+}
+
+// traceability: untraced - PEL-01 (#1318 P3): the R8 scan also follows a glob import of `std::env` (test-env-lock-shared1).
+// mutant: force the `has_glob_import` check in `scan_source` to false, so bare calls after `use std::env::*` are never flagged.
+#[test]
+fn scan_catches_bare_calls_after_a_glob_import_of_env() {
+    let sample = "\
+use std::env::*;
+fn bad() {
+    set_var(\"K\", \"V\");
+    remove_var(\"K\");
+    let _ = set_current_dir(\"/\");
+}
+";
+    let findings = scan_source("crates/editxr-app/src/alias.rs", sample);
+    assert_eq!(
+        findings,
+        vec![
+            finding(3, "set_var"),
+            finding(4, "remove_var"),
+            finding(5, "set_current_dir"),
+        ]
+    );
+
+    // The glob can also be written through an alias or inside a brace group.
+    let through_alias = "use std::env as e;\nuse e::*;\nfn f() { set_var(\"K\", \"V\"); }\n";
+    assert_eq!(
+        scan_source("crates/editxr-app/src/alias.rs", through_alias),
+        vec![finding(3, "set_var")]
+    );
+    let in_braces = "use std::env::{*};\nfn f() { remove_var(\"K\"); }\n";
+    assert_eq!(
+        scan_source("crates/editxr-app/src/alias.rs", in_braces),
+        vec![finding(2, "remove_var")]
+    );
+}
+
+// traceability: untraced - PEL-02 (#1318 P3): read-only env use, look-alike names and unrelated bare calls are not flagged (test-env-lock-shared1).
+// mutant: drop the "previous token is a method dot" exclusion in `scan_source`, so `lock.set_var` is flagged after a glob import.
+#[test]
+fn scan_alias_and_glob_support_does_not_flag_reads_or_look_alikes() {
+    // Only reads of the process environment, spelled out, aliased and globbed.
+    let reads = "\
+use std::env as e;
+use std::env::*;
+fn ok() {
+    let _ = std::env::var(\"K\");
+    let _ = e::var(\"K\");
+    let _ = var(\"K\");
+    let _ = e::current_dir();
+}
+";
+    assert_eq!(
+        scan_source("crates/editxr-app/src/alias.rs", reads),
+        Vec::new()
+    );
+
+    // With a glob import in the file, methods, definitions and other paths named
+    // like a mutator are still not the process-environment mutators.
+    let look_alikes = "\
+use std::env::*;
+struct Guard;
+impl Guard {
+    fn set_var(&mut self, _k: &str, _v: &str) {}
+}
+fn ok(mut lock: editxr_testkit::ProcessEnvLock, mut guard: Guard) {
+    lock.set_var(\"K\", \"V\");
+    guard.set_var(\"K\", \"V\");
+    config::remove_var(\"K\");
+}
+";
+    assert_eq!(
+        scan_source("crates/editxr-app/src/alias.rs", look_alikes),
+        Vec::new()
+    );
+
+    // Without an env alias or glob, a bare `set_var(` is some other function and
+    // an alias of another module is not followed.
+    let unrelated = "\
+use other::set_var;
+use std::fs as e;
+fn ok() {
+    set_var(\"K\", \"V\");
+    e::remove_var(\"K\");
+}
+";
+    assert_eq!(
+        scan_source("crates/editxr-app/src/alias.rs", unrelated),
+        Vec::new()
+    );
 }
