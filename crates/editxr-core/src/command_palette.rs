@@ -972,6 +972,17 @@ impl CommandPalette {
             });
         }
 
+        // R1181 (#659): appended so the existing catalogue order is retained.
+        list.push(PaletteCommand {
+            id: "file.close_tabs_to_left".into(),
+            title: "File: Close Tabs to Left".into(),
+            category: CommandCategory::File,
+            keybinding: None,
+            is_enabled: self.context.tab_count >= 2,
+            disabled_reason: Some("Requires two or more open tabs".into()),
+            required_capability: None,
+        });
+
         // F-060 (#1248): opt-in browser editing commands are only present when `--web` is active
         // so `--web`-off catalogs and filters (e.g. `"link"`) stay byte-identical (F-060-OPT-01).
         if self.web_active {
@@ -1520,6 +1531,13 @@ mod front_matter_catalog_tests {
         (
             "file.close_tabs_to_right",
             "File: Close Tabs to Right",
+            CommandCategory::File,
+            None,
+            None,
+        ),
+        (
+            "file.close_tabs_to_left",
+            "File: Close Tabs to Left",
             CommandCategory::File,
             None,
             None,

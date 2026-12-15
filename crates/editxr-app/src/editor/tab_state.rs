@@ -29,6 +29,28 @@ enum TabClose {
     All,
 }
 
+#[derive(Clone, Copy)]
+enum TabCloseSide {
+    Left,
+    Right,
+}
+
+impl TabCloseSide {
+    const fn label(self) -> &'static str {
+        match self {
+            Self::Left => "Close Tabs to Left",
+            Self::Right => "Close Tabs to Right",
+        }
+    }
+
+    const fn side_word(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Right => "right",
+        }
+    }
+}
+
 pub(super) struct TabState {
     pub(super) parked: Vec<EditorApp>,
     pub(super) active: usize,
@@ -1084,14 +1106,14 @@ impl EditorApp {
 
     /// Close a bounded logical range that excludes the active driver, after checking
     /// every selected driver. The range maps contiguously into the parked vector.
-    fn close_selected_tab_range(&mut self, start: usize, end: usize) {
+    fn close_selected_tab_range(&mut self, start: usize, end: usize, side: TabCloseSide) {
         let active = self.tabs.active;
         let count = self.tab_count();
         if start > end || end > count || (start <= active && active < end) {
             return;
         }
         if start == end {
-            self.notification = Some("No tabs to the right".into());
+            self.notification = Some(format!("No tabs to the {}", side.side_word()));
             return;
         }
         let parked_start = if start > active { start - 1 } else { start };
@@ -1102,9 +1124,7 @@ impl EditorApp {
             .find_map(|(offset, tab)| Self::close_blocker(tab).map(|reason| (offset, reason)))
         {
             let position = start + offset + 1;
-            self.notification = Some(format!(
-                "Close Tabs to Right refused: tab {position} {reason}"
-            ));
+            self.notification = Some(format!("{} refused: tab {position} {reason}", side.label()));
             return;
         }
         self.tabs.switcher = None;
@@ -1117,23 +1137,37 @@ impl EditorApp {
         }
         self.tabs.generation += 1;
         self.notification = Some(format!(
-            "Closed {closed} tab{} to the right",
-            if closed == 1 { "" } else { "s" }
+            "Closed {closed} tab{} to the {}",
+            if closed == 1 { "" } else { "s" },
+            side.side_word()
         ));
     }
 
-    /// Close clean tabs to the right without saving or changing the active driver.
-    pub(super) fn close_tabs_to_right(&mut self) {
+    fn close_tabs_on_side(&mut self, side: TabCloseSide) {
         // A captured switcher is invalidated on success, but other higher owners
         // and an exit in progress must prevent execution.
         let switcher = self.tabs.switcher.take();
         let blocked = self.exit_phase != ExitPhase::Editing || self.non_palette_modal_owns_input();
         self.tabs.switcher = switcher;
         if blocked {
-            self.notification = Some("Close Tabs to Right refused: input is owned".into());
+            self.notification = Some(format!("{} refused: input is owned", side.label()));
             return;
         }
-        self.close_selected_tab_range(self.tabs.active + 1, self.tab_count());
+        let (start, end) = match side {
+            TabCloseSide::Left => (0, self.tabs.active),
+            TabCloseSide::Right => (self.tabs.active + 1, self.tab_count()),
+        };
+        self.close_selected_tab_range(start, end, side);
+    }
+
+    /// Close clean tabs to the right without saving or changing the active driver.
+    pub(super) fn close_tabs_to_right(&mut self) {
+        self.close_tabs_on_side(TabCloseSide::Right);
+    }
+
+    /// Close clean tabs to the left without saving or changing the active driver.
+    pub(super) fn close_tabs_to_left(&mut self) {
+        self.close_tabs_on_side(TabCloseSide::Left);
     }
 
     const TAB_STATUS_RESERVED_COLS: usize = 24;
@@ -1409,3 +1443,7 @@ mod tab_switcher_q_cancel_tests;
 #[cfg(test)]
 #[path = "close_tabs_to_right_tests.rs"]
 mod close_tabs_to_right_tests;
+
+#[cfg(test)]
+#[path = "close_tabs_to_left_tests.rs"]
+mod close_tabs_to_left_tests;

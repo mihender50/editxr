@@ -6826,6 +6826,7 @@ impl EditorApp {
                         "file.move_tab_last" => self.move_active_tab_to_edge(true),
                         "file.close_other_tabs" => self.close_other_tabs(),
                         "file.close_tabs_to_right" => self.close_tabs_to_right(),
+                        "file.close_tabs_to_left" => self.close_tabs_to_left(),
                         "file.reopen_closed_tab" => self.reopen_closed_tab(),
                         "file.clear_closed_tab_history" => self.clear_closed_tab_history(),
                         "file.save" => self.save(),
