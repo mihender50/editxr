@@ -878,7 +878,7 @@ impl EditorApp {
 
     pub(crate) fn try_git_diff_key(&mut self, key: &str) -> bool {
         if let Some(overlay) = self.git_view.blame_overlay.as_ref() {
-            if matches!(key, "esc" | "q" | "ctrl+g" | "ctrl+c") {
+            if matches!(key, "esc" | "q" | "ctrl+g" | "ctrl+c" | "ctrl+[") {
                 self.git_view.blame_overlay = None;
                 self.notification = None;
                 self.view_offsets.overlay_scroll = 0;
@@ -897,7 +897,9 @@ impl EditorApp {
         }
         if self.git_view.diff_open {
             match key {
-                "esc" | "ctrl+d" | "ctrl+g" | "q" | "ctrl+c" => self.close_git_diff_view(),
+                "esc" | "ctrl+d" | "ctrl+g" | "q" | "ctrl+c" | "ctrl+[" => {
+                    self.close_git_diff_view();
+                }
                 "left" | "h" => self.pan_git_diff_overlay(false),
                 "right" | "l" => self.pan_git_diff_overlay(true),
                 "0" => self.pan_git_diff_overlay_edge(false),
@@ -1070,3 +1072,7 @@ mod git_diff_h_l_pan_tests;
 #[cfg(test)]
 #[path = "git_diff_space_b_tests.rs"]
 mod git_diff_space_b_tests;
+
+#[cfg(test)]
+#[path = "git_overlay_ctrl_bracket_close_tests.rs"]
+mod git_overlay_ctrl_bracket_close_tests;
