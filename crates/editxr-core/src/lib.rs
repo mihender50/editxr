@@ -72,6 +72,7 @@ pub mod task_list;
 pub mod terminal_harness;
 pub mod text_feed;
 pub mod theme;
+pub mod viewport_cache;
 pub mod web_capability;
 pub mod web_edit;
 

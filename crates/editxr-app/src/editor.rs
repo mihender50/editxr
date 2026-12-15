@@ -405,6 +405,13 @@ struct EditorApp {
     )>,
     /// Fallback plain projection used when projection cache allocation is refused under budget exhaustion.
     fallback_projection: MarkdownProjection,
+    /// Optional projection margins requested around the viewport (ADR-007 VP2-01).
+    /// No setting exposes them yet; the default requests none.
+    overscan_request: editxr_core::viewport_cache::OverscanRequest,
+    /// Optional regions admitted for the last soft-wrap frame. Test observer: it
+    /// never feeds the visible frame, the caret or hit testing.
+    #[allow(dead_code)]
+    overscan_admitted: editxr_core::viewport_cache::OverscanPlan,
     /// The SCREEN column a run of vertical moves is aiming for.
     ///
     /// Up and Down keep the column the reader started from, which every
@@ -1148,6 +1155,8 @@ impl EditorApp {
             projection_episode: ProjectionBudgetEpisode::Admitted,
             projection_cache: None,
             fallback_projection: MarkdownProjection::unallocated_plain(document.rope().len_lines()),
+            overscan_request: editxr_core::viewport_cache::OverscanRequest::default(),
+            overscan_admitted: editxr_core::viewport_cache::OverscanPlan::default(),
             goal_screen_col: None,
             caret_focus: None,
             raw_view: false,
@@ -8617,7 +8626,51 @@ impl EditorApp {
 
         self.render_overlays(&mut frame, width, height, text_height, 0, &theme, mode);
 
+        // Optional margin work comes last: the visible frame above is already complete.
+        self.admit_overscan(
+            &visual_lines,
+            self.scroll_offset..self.scroll_offset + text_height,
+            table_hscroll..table_hscroll + usize::from(content_width),
+        );
+
         frame
+    }
+
+    /// Admits the optional margins around the viewport (ADR-007 VP2-01). Rows are
+    /// wrapped visual rows and columns are display columns. This only records
+    /// what would be prefetched; it never changes scrolling, the caret or the frame.
+    fn admit_overscan(
+        &mut self,
+        visual_lines: &[editxr_core::reflow::WrappedVisualLine],
+        rows: std::ops::Range<usize>,
+        cols: std::ops::Range<usize>,
+    ) {
+        use editxr_core::viewport_cache::{plan_overscan, DocumentExtent, Region};
+        let margins = self.overscan_request.clamp();
+        // The widest row only matters to a horizontal margin; skip the scan otherwise.
+        let widest = if margins.left > 0 || margins.right > 0 {
+            visual_lines
+                .iter()
+                .map(|line| column_of_byte(&line.text, line.text.len()))
+                .max()
+                .unwrap_or(0)
+        } else {
+            0
+        };
+        let document = DocumentExtent {
+            rows: visual_lines.len(),
+            cols: widest.max(cols.end),
+        };
+        self.overscan_admitted = plan_overscan(&Region { rows, cols }, document, margins);
+    }
+
+    /// Requests optional projection margins; each side is clamped to 0..=128.
+    #[allow(dead_code)]
+    pub(crate) fn set_overscan_request(
+        &mut self,
+        request: editxr_core::viewport_cache::OverscanRequest,
+    ) {
+        self.overscan_request = request;
     }
 
     fn parse_status_progress_percent(msg: &str) -> Option<u8> {
@@ -12557,6 +12610,9 @@ mod link_edit_tests;
 
 #[cfg(test)]
 mod find_replace_tests;
+
+#[cfg(test)]
+mod r1247_386_overscan_margin_clamp_tests;
 
 #[cfg(test)]
 mod file_link_tests;
