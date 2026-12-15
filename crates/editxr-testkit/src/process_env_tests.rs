@@ -2,6 +2,7 @@
 
 use std::ffi::OsString;
 use std::fs;
+use std::panic::{self, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::sync::{Arc, Barrier};
 use std::thread;
@@ -238,4 +239,36 @@ fn pel_04_panic_restores_path_and_cwd_and_recovers_from_poison() {
         original_cwd,
         "cwd must be restored after panic unwind"
     );
+}
+
+// traceability: untraced - ProcessEnvLock PEV-P3-01 (#1318): restoring a recorded absent key with an invalid name must not panic in `drop`.
+// mutant: PEV-P3-01 remove the `is_valid_env_key` skip in `ProcessEnvLock::drop`, so an absent key named "", "A=B" or "A\0B" is passed to `std::env::remove_var`.
+#[test]
+fn pel_05_restore_skips_absent_key_with_invalid_name_without_panic() {
+    let sibling = "EDITXR_TESTKIT_PEL_INVALID_SIBLING_VAR";
+    for bad in ["PEL=BAD", "", "PEL\0BAD"] {
+        let mut lock = ProcessEnvLock::acquire();
+        assert!(
+            std::env::var_os(sibling).is_none(),
+            "sibling sentinel must start absent"
+        );
+        lock.set_var(sibling, "sibling-value");
+        // `std` rejects the name by panicking, after the guard recorded it as absent.
+        let rejected = panic::catch_unwind(AssertUnwindSafe(|| lock.set_var(bad, "value")));
+        assert!(rejected.is_err(), "std must reject the name {bad:?}");
+
+        let dropped = panic::catch_unwind(AssertUnwindSafe(move || drop(lock)));
+        assert!(
+            dropped.is_ok(),
+            "drop must not panic restoring the absent key {bad:?}"
+        );
+
+        let verify = ProcessEnvLock::acquire();
+        assert_eq!(
+            std::env::var_os(sibling),
+            None,
+            "valid sibling key must still be restored when {bad:?} was recorded"
+        );
+        drop(verify);
+    }
 }

@@ -103,11 +103,24 @@ impl ProcessEnvLock {
     }
 }
 
+/// Whether `std::env::set_var` and `std::env::remove_var` accept `key`
+/// without panicking: it is not empty and holds no `=` and no NUL.
+fn is_valid_env_key(key: &OsStr) -> bool {
+    !key.is_empty() && !key.to_string_lossy().contains(['=', '\0'])
+}
+
 impl Drop for ProcessEnvLock {
     fn drop(&mut self) {
         // Restore while `_guard` is still held so no waiting thread observes
         // half-restored state. Never panic inside `Drop` during an unwind.
         for (key, previous) in self.saved_vars.drain(..).rev() {
+            // `std::env::{set_var, remove_var}` panic on an empty name or one
+            // holding `=` or NUL. Such a key can be recorded (as absent) when
+            // the edit that named it panicked, so skip it: it was never set,
+            // and a panic here while unwinding would abort the test binary.
+            if !is_valid_env_key(&key) {
+                continue;
+            }
             match previous {
                 Some(value) => std::env::set_var(&key, value),
                 None => std::env::remove_var(&key),
