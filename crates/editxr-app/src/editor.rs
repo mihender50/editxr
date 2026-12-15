@@ -12408,6 +12408,9 @@ mod text_input_tests;
 mod soft_wrap_default_tests;
 
 #[cfg(test)]
+mod perf_probe_tests;
+
+#[cfg(test)]
 mod modal_editing_tests;
 
 #[cfg(test)]
