@@ -97,23 +97,30 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Err(err) => {
-            // MCP routes reserve stdout for protocol frames even on syntax errors.
-            // Keep diagnostics single-line for both providers and avoid emitting usage text there.
-            let is_mcp_stdio_route = args.first().map(String::as_str) == Some("integrations")
-                && args.get(2).map(String::as_str) == Some("mcp");
-            let clean: String = err
-                .to_string()
-                .chars()
-                .filter(|c| !c.is_control())
-                .collect();
-            eprintln!("editxr: {clean}");
-            if !is_mcp_stdio_route {
-                print_usage();
-            }
-            ExitCode::from(2)
+        Ok(CliCommand::McpAttach { socket, role }) => {
+            editxr_app::mcp_attach::run_mcp_attach(socket.as_deref(), role)
         }
+        Err(err) => report_cli_error(&args, &err),
     }
+}
+
+fn report_cli_error(args: &[String], err: &editxr_app::CliError) -> ExitCode {
+    // MCP routes reserve stdout for protocol frames even on syntax errors.
+    // Keep diagnostics single-line and avoid emitting usage text there.
+    let is_mcp_stdio_route = (args.first().map(String::as_str) == Some("integrations")
+        && args.get(2).map(String::as_str) == Some("mcp"))
+        || (args.first().map(String::as_str) == Some("mcp")
+            && args.get(1).map(String::as_str) == Some("--attach"));
+    let clean: String = err
+        .to_string()
+        .chars()
+        .filter(|c| !c.is_control())
+        .collect();
+    eprintln!("editxr: {clean}");
+    if !is_mcp_stdio_route {
+        print_usage();
+    }
+    ExitCode::from(2)
 }
 
 /// Replace editxr with the same absolute PATH candidate accepted by the doctor.
@@ -625,6 +632,7 @@ fn print_usage() {
         "       editxr integrations claude headless [--task-id ID] [--timeout-secs N] [-- ARGS...]"
     );
     println!("       editxr integrations claude mcp [--workspace DIR] <file>");
+    println!("       editxr mcp --attach [--socket PATH] [--role reviewer|proposer|editor]");
     println!("       editxr integrations copilot install-template <kind> --output-dir <directory>");
     println!(
         "       kinds: spec-reviewer, security-reviewer, test-designer, architecture-adversary"

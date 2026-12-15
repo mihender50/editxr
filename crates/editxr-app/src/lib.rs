@@ -52,6 +52,8 @@ mod ipc_host;
 /// Job-control signal handling for the interactive editor (unix only in effect).
 pub mod job_control;
 mod link_opener;
+/// Stdio MCP bridge attaching to a live editor Unix-domain socket (#1321).
+pub mod mcp_attach;
 mod open_sequence;
 mod recovery_worker;
 mod save_worker;
@@ -61,7 +63,7 @@ pub mod web_bridge;
 
 pub use cli::{
     document_text_stats, parse_cli_args, validate_web_startup_guards_for, write_grant_allowed,
-    CliCommand, CliError, ImageKeyCommand, OpenOptions, TextStats, TextStatsCounter,
+    CliCommand, CliError, ImageKeyCommand, McpAttachRole, OpenOptions, TextStats, TextStatsCounter,
 };
 pub use diagram_controller::{
     BoundedDiagramLanguage, DiagramController, DiagramHitAction, GenerationError, InstallRejection,

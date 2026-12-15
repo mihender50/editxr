@@ -160,6 +160,37 @@ pub enum CliCommand {
         /// Explicit destination directory; no config path is discovered.
         output_dir: PathBuf,
     },
+    /// Attach as a stdio MCP bridge to a live editor Unix-domain socket (#1321).
+    McpAttach {
+        /// Optional explicit editor socket path (`--socket PATH`).
+        socket: Option<PathBuf>,
+        /// Role requested during `session.authenticate` (`--role`, default `reviewer`).
+        role: McpAttachRole,
+    },
+}
+
+/// Role requested by `editxr mcp --attach` during `session.authenticate` (#1321).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum McpAttachRole {
+    /// Read-only / proposal ceiling (the default).
+    #[default]
+    Reviewer,
+    /// Propose-only role.
+    Proposer,
+    /// Editor role; writes still require the live editor's own write grant.
+    Editor,
+}
+
+impl McpAttachRole {
+    /// Wire name sent in `session.authenticate` and looked up in `<socket stem>.tokens`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Reviewer => "reviewer",
+            Self::Proposer => "proposer",
+            Self::Editor => "editor",
+        }
+    }
 }
 
 /// Sub-commands of `editxr image-key` (ADR-471 D8).
@@ -268,6 +299,14 @@ where
         "open" => parse_open_options(iter),
         "migrate-config" => parse_migrate_config(iter),
         "image-key" => parse_image_key(iter),
+        "mcp" => {
+            let mut remaining = iter.peekable();
+            if remaining.peek().is_some_and(|arg| arg == "--attach") {
+                parse_mcp_attach(remaining)
+            } else {
+                parse_direct_open(std::iter::once("mcp".to_string()).chain(remaining))
+            }
+        }
         "integrations" => {
             let mut remaining = iter.peekable();
             if remaining.peek().is_some_and(|provider| provider == "codex") {
@@ -357,6 +396,61 @@ where
     let file =
         file.ok_or_else(|| CliError::MissingArgument("claude mcp requires a file path".into()))?;
     Ok(CliCommand::ClaudeMcp { workspace, file })
+}
+
+/// `mcp --attach [--socket PATH] [--role reviewer|proposer|editor]` (#1321).
+fn parse_mcp_attach<I>(mut iter: I) -> Result<CliCommand, CliError>
+where
+    I: Iterator<Item = String>,
+{
+    let _attach = iter.next();
+    let mut socket: Option<PathBuf> = None;
+    let mut role: Option<McpAttachRole> = None;
+
+    while let Some(arg) = iter.next() {
+        match arg.as_str() {
+            "--socket" => {
+                if socket.is_some() {
+                    return Err(CliError::UnrecognizedArgument("--socket".into()));
+                }
+                let path = iter
+                    .next()
+                    .filter(|v| !v.is_empty() && !v.starts_with('-'))
+                    .ok_or_else(|| {
+                        CliError::MissingArgument("--socket requires a socket path".into())
+                    })?;
+                socket = Some(PathBuf::from(path));
+            }
+            "--role" => {
+                if role.is_some() {
+                    return Err(CliError::UnrecognizedArgument("--role".into()));
+                }
+                let value = iter.next().ok_or_else(|| {
+                    CliError::MissingArgument(
+                        "--role requires one of reviewer, proposer, or editor".into(),
+                    )
+                })?;
+                let parsed = match value.as_str() {
+                    "reviewer" => McpAttachRole::Reviewer,
+                    "proposer" => McpAttachRole::Proposer,
+                    "editor" => McpAttachRole::Editor,
+                    _ => {
+                        return Err(CliError::InvalidOptionValue {
+                            option: "--role".into(),
+                            value,
+                        });
+                    }
+                };
+                role = Some(parsed);
+            }
+            other => return Err(CliError::UnrecognizedArgument(other.to_string())),
+        }
+    }
+
+    Ok(CliCommand::McpAttach {
+        socket,
+        role: role.unwrap_or_default(),
+    })
 }
 
 /// `headless [--task-id ID] [--timeout-secs N] [--] ARGS...`: options come before the provider
@@ -1415,5 +1509,104 @@ mod text_stats_tests {
         c.feed("");
         c.feed("\n");
         assert_eq!(c.finish(), TextStats { lines: 1, words: 2 });
+    }
+}
+
+#[cfg(test)]
+mod mcp_attach_cli_tests {
+    use super::{parse_cli_args, CliCommand, CliError, McpAttachRole, OpenOptions};
+    use std::path::PathBuf;
+
+    // mutant: route bare `editxr mcp` to parse_mcp_attach instead of parse_direct_open
+    // traceability: untraced #1321 - R9 bare `editxr mcp` opens file `mcp`
+    #[test]
+    fn bare_mcp_still_opens_file_named_mcp() {
+        let parsed = parse_cli_args(["mcp"]).expect("parse bare mcp");
+        assert!(matches!(
+            parsed,
+            CliCommand::Open {
+                options: OpenOptions { ref path, .. },
+                ..
+            } if path == &PathBuf::from("mcp")
+        ));
+    }
+
+    // mutant: default --role to Editor instead of Reviewer
+    // traceability: untraced #1321 - R9 valid `--attach` flags and default reviewer role
+    #[test]
+    fn mcp_attach_parses_defaults_and_explicit_options() {
+        assert_eq!(
+            parse_cli_args(["mcp", "--attach"]),
+            Ok(CliCommand::McpAttach {
+                socket: None,
+                role: McpAttachRole::Reviewer,
+            })
+        );
+        assert_eq!(
+            parse_cli_args([
+                "mcp",
+                "--attach",
+                "--socket",
+                "/tmp/editxr.1000.42.sock",
+                "--role",
+                "editor",
+            ]),
+            Ok(CliCommand::McpAttach {
+                socket: Some(PathBuf::from("/tmp/editxr.1000.42.sock")),
+                role: McpAttachRole::Editor,
+            })
+        );
+        assert_eq!(
+            parse_cli_args(["mcp", "--attach", "--role", "proposer"]),
+            Ok(CliCommand::McpAttach {
+                socket: None,
+                role: McpAttachRole::Proposer,
+            })
+        );
+    }
+
+    // mutant: ignore unknown trailing arguments in parse_mcp_attach
+    // traceability: untraced #1321 - R9 unknown/duplicate/missing args rejected on `mcp --attach`
+    #[test]
+    fn mcp_attach_rejects_extra_or_invalid_arguments() {
+        assert_eq!(
+            parse_cli_args(["mcp", "--attach", "extra"]),
+            Err(CliError::UnrecognizedArgument("extra".into()))
+        );
+        assert_eq!(
+            parse_cli_args(["mcp", "--attach", "--unknown"]),
+            Err(CliError::UnrecognizedArgument("--unknown".into()))
+        );
+        assert_eq!(
+            parse_cli_args(["mcp", "--attach", "--attach"]),
+            Err(CliError::UnrecognizedArgument("--attach".into()))
+        );
+        assert_eq!(
+            parse_cli_args(["mcp", "--attach", "--role", "admin"]),
+            Err(CliError::InvalidOptionValue {
+                option: "--role".into(),
+                value: "admin".into(),
+            })
+        );
+        assert!(matches!(
+            parse_cli_args(["mcp", "--attach", "--socket"]),
+            Err(CliError::MissingArgument(_))
+        ));
+        assert!(matches!(
+            parse_cli_args(["mcp", "--attach", "--socket", "--role", "editor"]),
+            Err(CliError::MissingArgument(_))
+        ));
+        assert!(matches!(
+            parse_cli_args(["mcp", "--attach", "--role"]),
+            Err(CliError::MissingArgument(_))
+        ));
+        assert!(matches!(
+            parse_cli_args(["mcp", "--attach", "--role", "reviewer", "--role", "editor"]),
+            Err(CliError::UnrecognizedArgument(_))
+        ));
+        assert!(matches!(
+            parse_cli_args(["mcp", "--attach", "--socket", "/tmp/a", "--socket", "/tmp/b"]),
+            Err(CliError::UnrecognizedArgument(_))
+        ));
     }
 }

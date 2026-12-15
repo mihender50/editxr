@@ -46,6 +46,29 @@ Where each operation is served (MCP-SURF1, ruling 1030):
   4-byte unsigned big-endian payload length prefix followed by the UTF-8 JSON-RPC 2.0
   payload (1 MiB bound). Used by `editxr`'s local socket IPC and A2A facade.
 
+### Live-editor stdio bridge (`editxr mcp --attach`)
+
+`editxr mcp --attach [--socket <path>] [--role reviewer|proposer|editor]` (Unix only)
+bridges MCP stdio NDJSON on `stdin`/`stdout` to a live editor's 4-byte length-framed
+Unix-domain socket without opening a separate document copy:
+
+- **Discovery:** without `--socket`, scans `$XDG_RUNTIME_DIR/editxr/<pid>.sock` (else
+  `/tmp/editxr.<uid>.<pid>.sock`), accepts only a live socket owned by the current user,
+  and exits `1` when zero or more than one live socket exists (listing live PIDs instead
+  of guessing). Bare `editxr mcp` without `--attach` still opens a file named `mcp`.
+- **Authentication:** reads the token for `--role` (default `reviewer`) from the sibling
+  `<socket stem>.tokens` file after verifying it is a regular file owned by the current
+  user with mode `0600`, and sends `session.authenticate` as the first socket frame.
+  Tokens are never printed to argv, `stdout`, `stderr`, or logs. Writes still require the
+  live editor's own `--trust --allow-agent-writes` grant; otherwise the socket refuses
+  them with `1003`.
+- **Framing & error handling:** enforces the 1 MiB bound on both inbound lines and
+  socket replies; forwards JSON-RPC notifications (messages without `"id"`) with zero
+  bytes on `stdout`; rewrites `tools/call` `1001 REVISION_CONFLICT` replies into MCP tool
+  results with `isError: true` naming expected and current revisions and a retry hint;
+  and fails closed (exit `1`, no partial `stdout`, one sanitized `stderr` line) on
+  oversized messages, invalid UTF-8, unterminated `stdin` EOF, or editor socket close.
+
 Rules carried by the schemas:
 
 - `additionalProperties: false` on every request and operation object.
