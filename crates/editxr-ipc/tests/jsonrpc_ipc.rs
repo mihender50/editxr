@@ -22,8 +22,10 @@
 mod test_tmp;
 
 use std::fs::File;
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::Arc;
 use std::thread;
+use std::time::Duration;
 
 use editxr_ipc::capability::CapabilityPolicy;
 use editxr_ipc::json::JsonValue;
@@ -328,6 +330,54 @@ fn rpc_read_only_executes_concurrently() {
     for h in handles {
         h.join().expect("thread completed");
     }
+}
+
+// traceability: F-018 - F-018-STA-01 TRIPC-01/02 (#1350): a read-only request is answered while another client holds the read lock and waits while a mutation holds the write lock.
+// mutant: TRIPC-01 take `self.service.write()` instead of `read()` for read-only methods in `SessionHandler::dispatch_request` (crates/editxr-ipc/src/session.rs); TRIPC-02 take `self.service.try_read()` there and return `None` when it fails, so a read-only request does not wait for the writer.
+#[test]
+fn rpc_read_only_is_answered_beside_a_reader_and_waits_for_a_writer() {
+    const INFO: &str = r#"{"jsonrpc":"2.0","id":7,"method":"editor.info","params":{}}"#;
+    let manager = Arc::new(ConcurrentSessionManager::new(
+        create_sample_service(),
+        Limits::default(),
+        CapabilityPolicy::default(),
+    ));
+    // A client on its own thread sends `editor.info` and reports the reply.
+    let ask = |manager: &Arc<ConcurrentSessionManager<InMemoryControlService>>| {
+        let (reply_tx, reply_rx) = mpsc::channel();
+        let manager = Arc::clone(manager);
+        let worker = thread::spawn(move || {
+            let mut client = manager.connect_client().expect("connect client");
+            let reply = client.handle_text(INFO).expect("a reply to editor.info");
+            // The receiver is gone when the test already failed: nothing to report.
+            let _ = reply_tx.send(reply);
+        });
+        (reply_rx, worker)
+    };
+
+    // TRIPC-01: another reader holds the service lock; the request is answered anyway.
+    let reader = manager.service_lock().read().expect("read lock");
+    let (reply_rx, worker) = ask(&manager);
+    let reply = reply_rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("a read-only request is answered while another reader holds the lock");
+    assert!(reply.contains("\"revision\":0"), "{reply}");
+    drop(reader);
+    worker.join().expect("reader-side client finished");
+
+    // TRIPC-02: a writer holds the service lock; the request waits for it.
+    let writer = manager.service_lock().write().expect("write lock");
+    let (reply_rx, worker) = ask(&manager);
+    match reply_rx.recv_timeout(Duration::from_millis(200)) {
+        Err(RecvTimeoutError::Timeout) => {}
+        other => panic!("a read-only request must wait for the writer, got {other:?}"),
+    }
+    drop(writer);
+    let reply = reply_rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("the request is answered once the writer releases the lock");
+    assert!(reply.contains("\"revision\":0"), "{reply}");
+    worker.join().expect("writer-side client finished");
 }
 
 #[test]
