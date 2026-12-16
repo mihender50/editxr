@@ -165,7 +165,10 @@ fn assert_observer_ceiling(
     );
     assert_eq!(
         engine.effective_profile("demoted"),
-        AgentPermissionProfile::observer()
+        AgentPermissionProfile {
+            read_document: ScopeRule::ActiveDocumentAndWorkspace,
+            ..AgentPermissionProfile::observer()
+        }
     );
     assert_eq!(engine.query_editor_info("demoted").unwrap().revision, 0);
     assert!(engine
@@ -292,16 +295,17 @@ fn bpt_02_tightening_changes_only_one_editor_layer() {
     let info = service.read().unwrap().editor_info().unwrap();
 
     // Narrow user ceiling to Observer (ActiveDocument read, no navigate, no git);
-    // combined with Editor transport and Reviewer delegation, effective profile narrows to Observer.
+    // combined with Editor transport and Reviewer delegation, read scope retains the workspace ceiling.
     let mut expected = engine.intersections.clone();
-    expected.get_mut("layered").unwrap().user_editor_policy = AgentPermissionProfile::observer();
+    let expected_observer = AgentPermissionProfile {
+        read_document: ScopeRule::ActiveDocumentAndWorkspace,
+        ..AgentPermissionProfile::observer()
+    };
+    expected.get_mut("layered").unwrap().user_editor_policy = expected_observer.clone();
 
     engine.tighten_policy("layered", &AgentPermissionProfile::observer());
     assert_eq!(engine.intersections, expected);
-    assert_eq!(
-        engine.effective_profile("layered"),
-        AgentPermissionProfile::observer()
-    );
+    assert_eq!(engine.effective_profile("layered"), expected_observer);
     assert!(engine
         .authorize("layered", AgentOperation::ReadDocument, sibling)
         .is_err());
@@ -319,10 +323,7 @@ fn bpt_02_tightening_changes_only_one_editor_layer() {
     ] {
         engine.tighten_policy("layered", &requested);
         assert_eq!(engine.intersections, expected);
-        assert_eq!(
-            engine.effective_profile("layered"),
-            AgentPermissionProfile::observer()
-        );
+        assert_eq!(engine.effective_profile("layered"), expected_observer);
     }
 
     assert_eq!(
@@ -408,8 +409,12 @@ fn roles() -> [AgentPermissionProfile; 5] {
 fn builtin_scope_intersection(left: &ScopeRule, right: &ScopeRule) -> ScopeRule {
     match (left, right) {
         (ScopeRule::Deny, _) | (_, ScopeRule::Deny) => ScopeRule::Deny,
-        (ScopeRule::ActiveDocument, _) | (_, ScopeRule::ActiveDocument) => {
-            ScopeRule::ActiveDocument
+        (ScopeRule::ActiveDocument, ScopeRule::ActiveDocument) => ScopeRule::ActiveDocument,
+        (ScopeRule::ActiveDocumentAndWorkspace, _)
+        | (_, ScopeRule::ActiveDocumentAndWorkspace)
+        | (ScopeRule::ActiveDocument, ScopeRule::ActiveWorkspace)
+        | (ScopeRule::ActiveWorkspace, ScopeRule::ActiveDocument) => {
+            ScopeRule::ActiveDocumentAndWorkspace
         }
         (ScopeRule::ActiveWorkspace, ScopeRule::ActiveWorkspace) => ScopeRule::ActiveWorkspace,
         _ => panic!("this oracle is only for built-in profiles"),
@@ -444,7 +449,11 @@ fn bpt_04_builtin_role_matrix_and_operand_order() {
         for first in roles() {
             for next in roles() {
                 engine.register_agent("matrix", permissive_layers(original.clone()));
-                let expected_first = literal_builtin_intersect(&original, &first);
+                // permissive_layers still has an Admin transport with a workspace read ceiling.
+                let expected_first = literal_builtin_intersect(
+                    &literal_builtin_intersect(&original, &first),
+                    &AgentPermissionProfile::admin(),
+                );
                 engine.tighten_policy("matrix", &first);
                 assert_eq!(
                     engine.effective_profile("matrix"),

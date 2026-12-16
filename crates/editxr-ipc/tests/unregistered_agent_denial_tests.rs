@@ -227,7 +227,10 @@ fn uad_04_registration_and_tightening_preserve_roles() {
     engine.register_agent("ghost", intersection(AgentPermissionProfile::observer()));
     assert_eq!(
         engine.effective_profile("ghost"),
-        AgentPermissionProfile::observer()
+        AgentPermissionProfile {
+            read_document: ScopeRule::ActiveDocumentAndWorkspace,
+            ..AgentPermissionProfile::observer()
+        }
     );
     assert_eq!(engine.query_editor_info("ghost").unwrap().revision, 0);
     let calls_before_proposal = calls.load(Ordering::SeqCst);

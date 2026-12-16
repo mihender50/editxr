@@ -28,6 +28,10 @@ pub enum ScopeRule {
     ActiveDocumentAndExplicit(Vec<PathBuf>),
     /// Access is limited to the active workspace and an explicit path set.
     ActiveWorkspaceAndExplicit(Vec<PathBuf>),
+    /// Access is limited to the active document while it is within the active workspace.
+    ActiveDocumentAndWorkspace,
+    /// Access requires the active document, active workspace and explicit path set.
+    ActiveDocumentAndWorkspaceAndExplicit(Vec<PathBuf>),
 }
 
 impl ScopeRule {
@@ -35,8 +39,12 @@ impl ScopeRule {
         match self {
             Self::Explicit(paths)
             | Self::ActiveDocumentAndExplicit(paths)
-            | Self::ActiveWorkspaceAndExplicit(paths) => Some(paths),
-            Self::Deny | Self::ActiveDocument | Self::ActiveWorkspace => None,
+            | Self::ActiveWorkspaceAndExplicit(paths)
+            | Self::ActiveDocumentAndWorkspaceAndExplicit(paths) => Some(paths),
+            Self::Deny
+            | Self::ActiveDocument
+            | Self::ActiveWorkspace
+            | Self::ActiveDocumentAndWorkspace => None,
         }
     }
 
@@ -47,6 +55,9 @@ impl ScopeRule {
             }
             Self::ActiveWorkspace | Self::ActiveWorkspaceAndExplicit(_) => {
                 ScopeBoundary::ActiveWorkspace
+            }
+            Self::ActiveDocumentAndWorkspace | Self::ActiveDocumentAndWorkspaceAndExplicit(_) => {
+                ScopeBoundary::ActiveDocumentAndWorkspace
             }
             Self::Deny | Self::Explicit(_) => ScopeBoundary::Unrestricted,
         }
@@ -60,6 +71,9 @@ impl ScopeRule {
             ScopeBoundary::Unrestricted => Self::Explicit(paths),
             ScopeBoundary::ActiveWorkspace => Self::ActiveWorkspaceAndExplicit(paths),
             ScopeBoundary::ActiveDocument => Self::ActiveDocumentAndExplicit(paths),
+            ScopeBoundary::ActiveDocumentAndWorkspace => {
+                Self::ActiveDocumentAndWorkspaceAndExplicit(paths)
+            }
         }
     }
 
@@ -89,6 +103,7 @@ impl ScopeRule {
                 ScopeBoundary::Unrestricted => Self::Deny,
                 ScopeBoundary::ActiveWorkspace => Self::ActiveWorkspace,
                 ScopeBoundary::ActiveDocument => Self::ActiveDocument,
+                ScopeBoundary::ActiveDocumentAndWorkspace => Self::ActiveDocumentAndWorkspace,
             },
         }
     }
@@ -99,6 +114,14 @@ impl ScopeRule {
         match self {
             Self::Deny => false,
             Self::ActiveDocument => target == active_doc,
+            Self::ActiveDocumentAndWorkspace => {
+                target == active_doc && target.starts_with(active_ws)
+            }
+            Self::ActiveDocumentAndWorkspaceAndExplicit(allowed) => {
+                target == active_doc
+                    && target.starts_with(active_ws)
+                    && allowed.iter().any(|path| path == target)
+            }
             Self::ActiveWorkspace => target.starts_with(active_ws),
             Self::Explicit(allowed) => allowed.iter().any(|p| p == target),
             Self::ActiveDocumentAndExplicit(allowed) => {
@@ -116,11 +139,16 @@ enum ScopeBoundary {
     Unrestricted,
     ActiveWorkspace,
     ActiveDocument,
+    ActiveDocumentAndWorkspace,
 }
 
 impl ScopeBoundary {
     fn intersect(self, other: Self) -> Self {
         match (self, other) {
+            (Self::ActiveDocumentAndWorkspace, _)
+            | (_, Self::ActiveDocumentAndWorkspace)
+            | (Self::ActiveDocument, Self::ActiveWorkspace)
+            | (Self::ActiveWorkspace, Self::ActiveDocument) => Self::ActiveDocumentAndWorkspace,
             (Self::ActiveDocument, _) | (_, Self::ActiveDocument) => Self::ActiveDocument,
             (Self::ActiveWorkspace, _) | (_, Self::ActiveWorkspace) => Self::ActiveWorkspace,
             (Self::Unrestricted, Self::Unrestricted) => Self::Unrestricted,

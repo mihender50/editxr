@@ -1,7 +1,5 @@
-//! PSI-03: the effective profile is propose-only when either input is propose-only or the
-//! effective mutation scope is `Deny`, whichever operand order is used. The scope controls pin the
-//! behaviour of `ScopeRule::intersect` and `permits_path` on current main (PSI-01/02 move to row
-//! r1092b). Virtual paths only: no filesystem access.
+//! PSI-01/02 contextual scope conjunction and PSI-03 effective propose-only controls.
+//! Virtual paths only: no filesystem access.
 
 use std::path::{Path, PathBuf};
 
@@ -73,7 +71,7 @@ fn psi_02_profile_denial_flags_are_order_independent() {
 }
 
 // traceability: untraced - r1092 (#415) PSI-03 controls: propose-only flags and the other dimensions keep least-privilege behaviour.
-// mutant: C drop `other.propose_only` from the propose_only derivation in AgentPermissionProfile::intersect.
+// mutant: C drop `other.propose_only`; M1 restore ActiveDocument-wins for the mixed boundary control.
 #[test]
 fn psi_03_controls_flags_and_other_dimensions_keep_least_privilege() {
     let open = open_profile(ScopeRule::ActiveWorkspace);
@@ -83,7 +81,7 @@ fn psi_03_controls_flags_and_other_dimensions_keep_least_privilege() {
         !both.propose_only,
         "two open profiles stay mutable: nothing denies"
     );
-    assert_eq!(both.mutate_document, ScopeRule::ActiveDocument);
+    assert_eq!(both.mutate_document, ScopeRule::ActiveDocumentAndWorkspace);
     assert!(both.permits(
         AgentOperation::MutateDocument,
         Path::new(DOC),
@@ -171,20 +169,100 @@ fn psi_control_current_explicit_and_scope_intersections_permit_only_what_both_pe
     assert_eq!(list.intersect(&list), list);
 }
 
-// traceability: untraced - r1092 (#415) control: ActiveDocument intersect ActiveWorkspace keeps its built-in value here.
-// mutant: B make ScopeBoundary::intersect return ActiveWorkspace for an ActiveDocument operand. The row r1092b changes this pair on purpose together with its oracle.
+// traceability: untraced - PSI-02 composed document/workspace scope retains both contextual boundaries (EX-415).
+// mutant: M1 restore ActiveDocument-wins in ScopeBoundary::intersect.
 #[test]
-fn psi_control_active_document_intersect_active_workspace_is_unchanged_here() {
+fn psi_control_active_document_intersect_active_workspace_retains_both_boundaries() {
     assert_eq!(
         ScopeRule::ActiveDocument.intersect(&ScopeRule::ActiveWorkspace),
-        ScopeRule::ActiveDocument
+        ScopeRule::ActiveDocumentAndWorkspace
     );
     assert_eq!(
         ScopeRule::ActiveWorkspace.intersect(&ScopeRule::ActiveDocument),
-        ScopeRule::ActiveDocument
+        ScopeRule::ActiveDocumentAndWorkspace
     );
     assert_eq!(
         ScopeRule::ActiveWorkspace.intersect(&ScopeRule::ActiveWorkspace),
         ScopeRule::ActiveWorkspace
     );
+}
+
+// traceability: untraced - PSI-01 contextual intersection is exactly the conjunction in both operand orders (EX-415).
+// mutant: M1 restore ActiveDocument-wins; M2 drop the workspace boundary from an explicit whitelist.
+#[test]
+fn psi_01_contextual_intersection_never_grants_a_missing_operand() {
+    let scopes = [
+        ScopeRule::Deny,
+        ScopeRule::ActiveDocument,
+        ScopeRule::ActiveWorkspace,
+        ScopeRule::Explicit(paths(&[DOC, FOREIGN])),
+        ScopeRule::Explicit(paths(&[SIBLING])),
+        ScopeRule::ActiveDocumentAndExplicit(paths(&[DOC, FOREIGN])),
+        ScopeRule::ActiveWorkspaceAndExplicit(paths(&[DOC, FOREIGN])),
+    ];
+    for active in [DOC, FOREIGN] {
+        for left in &scopes {
+            for right in &scopes {
+                for target in [DOC, SIBLING, FOREIGN] {
+                    let permits = |scope: &ScopeRule| {
+                        scope.permits_path(Path::new(active), Path::new(WS), Path::new(target))
+                    };
+                    assert_eq!(permits(&left.intersect(right)), permits(left) && permits(right),
+                        "PSI-01 conjunction: active={active}, target={target}, left={left:?}, right={right:?}");
+                }
+            }
+        }
+    }
+    for (left, right) in [
+        (ScopeRule::ActiveDocument, ScopeRule::ActiveWorkspace),
+        (ScopeRule::ActiveWorkspace, ScopeRule::ActiveDocument),
+    ] {
+        assert!(
+            !left.intersect(&right).permits_path(
+                Path::new(FOREIGN),
+                Path::new(WS),
+                Path::new(FOREIGN)
+            ),
+            "PSI-01 outside active document denied"
+        );
+    }
+}
+
+// traceability: untraced - PSI-02 repeated scope intersections preserve conjunction and canonical simple scopes (EX-415).
+// mutant: M1 restore ActiveDocument-wins; M2 drop the workspace boundary from an explicit whitelist.
+#[test]
+fn psi_02_multilayer_contextual_conjunction_keeps_both_boundaries() {
+    let scopes = [
+        ScopeRule::ActiveDocument,
+        ScopeRule::ActiveWorkspace,
+        ScopeRule::Explicit(paths(&[DOC, FOREIGN])),
+        ScopeRule::Explicit(paths(&[SIBLING])),
+        ScopeRule::Deny,
+    ];
+    for active in [DOC, FOREIGN] {
+        for a in &scopes {
+            for b in &scopes {
+                for c in &scopes {
+                    for target in [DOC, SIBLING, FOREIGN] {
+                        let permits = |scope: &ScopeRule| {
+                            scope.permits_path(Path::new(active), Path::new(WS), Path::new(target))
+                        };
+                        let expected = permits(a) && permits(b) && permits(c);
+                        for actual in [
+                            a.intersect(b).intersect(c),
+                            c.intersect(&b.intersect(a)),
+                            a.intersect(&b.intersect(c)),
+                        ] {
+                            assert_eq!(permits(&actual), expected, "PSI-02 multilayer conjunction: active={active}, target={target}, a={a:?}, b={b:?}, c={c:?}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for scope in scopes {
+        assert_eq!(scope.intersect(&ScopeRule::Deny), ScopeRule::Deny);
+        assert_eq!(ScopeRule::Deny.intersect(&scope), ScopeRule::Deny);
+        assert_eq!(scope.intersect(&scope), scope);
+    }
 }
