@@ -390,7 +390,7 @@ fn assert_higher_priority_palette_shields_overlay(open_blame: bool) {
     fx.assert_no_queries();
 }
 
-fn assert_closed_routes_and_existing_aliases() {
+fn assert_closed_modal_route_and_existing_aliases() {
     // Closed-overlay modal routing: Ctrl+[ leaves modal Insert -> Normal cleanly.
     let mut modal_fx = Fixture::new();
     enable_modal_insert(&mut modal_fx.app);
@@ -411,22 +411,6 @@ fn assert_closed_routes_and_existing_aliases() {
         before_modal.revision
     );
     modal_fx.assert_no_queries();
-
-    // Closed-overlay non-modal route: try_git_diff_key returns false, Ctrl+D opens diff.
-    let mut closed = Fixture::new();
-    let before_closed = canonical(&closed.app);
-    assert!(!closed.app.try_git_diff_key("ctrl+["));
-    assert_eq!(canonical(&closed.app), before_closed);
-    assert_eq!(
-        send_key(
-            &mut closed.app,
-            KeyCode::Char('d'),
-            KeyModifiers::CONTROL,
-            KeyEventKind::Press
-        ),
-        Some("ctrl+d".into())
-    );
-    assert!(closed.app.is_git_diff_view_open());
 
     // Existing close aliases and navigation stay intact on both overlays.
     for key in ["esc", "q", "ctrl+g", "ctrl+c"] {
@@ -454,26 +438,10 @@ fn assert_closed_routes_and_existing_aliases() {
     assert!(nav.app.view_offsets.overlay_scroll > scroll_before);
     nav.app.handle_key("k");
     assert_eq!(nav.app.view_offsets.overlay_scroll, scroll_before);
-
-    // Frontmost blame overlay shields underlying diff overlay on Ctrl+[.
-    let mut stacked = Fixture::new();
-    stacked.open_scrolled_diff();
-    stacked.open_scrolled_blame();
-    send_key(
-        &mut stacked.app,
-        KeyCode::Char('['),
-        KeyModifiers::CONTROL,
-        KeyEventKind::Press,
-    );
-    assert!(!stacked.app.is_git_blame_overlay_open());
-    assert!(
-        stacked.app.is_git_diff_view_open(),
-        "closing frontmost blame on Ctrl+[ must leave underlying diff overlay open"
-    );
 }
 
-// mutant: M2 close overlay on printable "[" as well; M3 return false for owned "ctrl+[" leaking to modal editing.
-// traceability: untraced - GCB-02/03 (#662) state preservation, Esc parity, printable '[' swallowed, closed modal route, higher-priority palette ownership, Ctrl+D open, and existing nav/close aliases.
+// mutant: M2 close overlay on printable "[" as well; M3 return false for owned "ctrl+[" leaking to modal editing; M7 drop "ctrl+[" from the blame overlay close arm.
+// traceability: untraced - GCB-02/03 (#662) state preservation, Esc parity, printable '[' swallowed, closed modal route, higher-priority palette ownership, and existing nav/close aliases. The closed-overlay Ctrl+D open check and the stacked blame-over-diff check live in their own tests below (GCB-P3-01 #662).
 #[test]
 fn gcb_02_state_and_controls() {
     // Canonical state preservation and Esc parity for both overlays.
@@ -511,5 +479,45 @@ fn gcb_02_state_and_controls() {
         assert_higher_priority_palette_shields_overlay(open_blame);
     }
 
-    assert_closed_routes_and_existing_aliases();
+    assert_closed_modal_route_and_existing_aliases();
+}
+
+// mutant: M4 make `try_git_diff_key` match "ctrl+x" instead of "ctrl+d" for the closed-overlay open, so Ctrl+D no longer opens the diff; M5 make the closed-overlay fall-through return true for "ctrl+[" instead of false.
+// traceability: untraced - GCB-03 (#662) with both Git overlays closed, decoded Ctrl+[ falls through (try_git_diff_key returns false and canonical state is unchanged) and Ctrl+D still opens the diff overlay.
+#[test]
+fn gcb_03_closed_overlay_ctrl_bracket_falls_through_and_ctrl_d_opens_diff() {
+    let mut closed = Fixture::new();
+    let before_closed = canonical(&closed.app);
+    assert!(!closed.app.try_git_diff_key("ctrl+["));
+    assert_eq!(canonical(&closed.app), before_closed);
+    assert_eq!(
+        send_key(
+            &mut closed.app,
+            KeyCode::Char('d'),
+            KeyModifiers::CONTROL,
+            KeyEventKind::Press
+        ),
+        Some("ctrl+d".into())
+    );
+    assert!(closed.app.is_git_diff_view_open());
+}
+
+// mutant: M6 make the frontmost blame close arm in `try_git_diff_key` also clear `diff_open`, so Ctrl+[ on the stacked blame overlay closes the diff beneath it.
+// traceability: untraced - GCB-02 (#662) Ctrl+[ on the frontmost blame overlay closes only the blame overlay and leaves the underlying diff overlay open.
+#[test]
+fn gcb_02_stacked_blame_ctrl_bracket_close_leaves_the_diff_overlay_open() {
+    let mut stacked = Fixture::new();
+    stacked.open_scrolled_diff();
+    stacked.open_scrolled_blame();
+    send_key(
+        &mut stacked.app,
+        KeyCode::Char('['),
+        KeyModifiers::CONTROL,
+        KeyEventKind::Press,
+    );
+    assert!(!stacked.app.is_git_blame_overlay_open());
+    assert!(
+        stacked.app.is_git_diff_view_open(),
+        "closing frontmost blame on Ctrl+[ must leave underlying diff overlay open"
+    );
 }
