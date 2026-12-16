@@ -6,7 +6,8 @@ use editxr_core::list_editing::{
 };
 use editxr_document::{
     Anchor, AnchorId, AnchorRef, AnchorTable, BufferRevision, DocumentRope, DocumentState, EditOp,
-    LogicalPosition, MutationOrigin, Transaction, TransactionId, TransactionMetadata,
+    HistoryOutcome, LogicalPosition, MutationOrigin, Transaction, TransactionId,
+    TransactionMetadata,
 };
 
 fn make_doc_state(content: &str, target_rev: u64) -> (DocumentState, AnchorTable) {
@@ -39,6 +40,198 @@ fn make_doc_state(content: &str, target_rev: u64) -> (DocumentState, AnchorTable
     (doc, anchors)
 }
 
+struct MultibyteContinuationCase {
+    label: &'static str,
+    prefix: &'static str,
+    line: &'static str,
+    suffix: &'static str,
+    expected_insertion: &'static str,
+    expected_cursor_col: usize,
+    expected_source: &'static str,
+    expected_continued: &'static str,
+}
+
+fn validate_continuation_round_trip(
+    case: &MultibyteContinuationCase,
+    cursor_byte_offset: usize,
+    insertion: &str,
+) -> Result<(), String> {
+    let (mut doc, mut anchors) = make_doc_state(case.expected_source, 0);
+    if doc.revision().get() != 0 {
+        return Err(format!("initial revision was {}", doc.revision().get()));
+    }
+    if doc.rope().to_bytes() != case.expected_source.as_bytes() {
+        return Err("initial document bytes mismatch".to_string());
+    }
+
+    let tx = build_list_continue_transaction(
+        cursor_byte_offset,
+        insertion,
+        doc.revision(),
+        &mut anchors,
+    );
+    let prep = doc
+        .prepare_forward_publication(&tx, &anchors)
+        .map_err(|err| format!("prepare rejected offset {cursor_byte_offset}: {err:?}"))?;
+    let outcome = doc
+        .finalize_publication(prep, &mut anchors)
+        .map_err(|err| format!("finalize rejected offset {cursor_byte_offset}: {err:?}"))?;
+
+    if doc.revision().get() != 1 || outcome.commit.revision != BufferRevision::from_u64(1) {
+        return Err(format!(
+            "forward publish revision mismatch: doc={} commit={:?}",
+            doc.revision().get(),
+            outcome.commit.revision
+        ));
+    }
+    if doc.rope().to_bytes() != case.expected_continued.as_bytes() {
+        return Err(format!(
+            "published bytes mismatch at offset {cursor_byte_offset}: got {:?}",
+            String::from_utf8_lossy(&doc.rope().to_bytes())
+        ));
+    }
+
+    let undo = doc
+        .undo(&mut anchors)
+        .map_err(|err| format!("undo failed: {err:?}"))?;
+    match undo {
+        HistoryOutcome::Committed { result, .. } => {
+            if result.revision != BufferRevision::from_u64(2) || doc.revision().get() != 2 {
+                return Err(format!(
+                    "undo revision mismatch: doc={} commit={:?}",
+                    doc.revision().get(),
+                    result.revision
+                ));
+            }
+        }
+        other => return Err(format!("expected committed undo, got {other:?}")),
+    }
+    if doc.rope().to_bytes() != case.expected_source.as_bytes() {
+        return Err("undo did not restore exact original bytes".to_string());
+    }
+    let extra_undo = doc
+        .undo(&mut anchors)
+        .map_err(|err| format!("second undo check failed: {err:?}"))?;
+    if !matches!(extra_undo, HistoryOutcome::NothingToDo) || doc.revision().get() != 2 {
+        return Err(format!(
+            "continuation spanned more than one undo step: {extra_undo:?}"
+        ));
+    }
+
+    let redo = doc
+        .redo(&mut anchors)
+        .map_err(|err| format!("redo failed: {err:?}"))?;
+    match redo {
+        HistoryOutcome::Committed { result, .. } => {
+            if result.revision != BufferRevision::from_u64(3) || doc.revision().get() != 3 {
+                return Err(format!(
+                    "redo revision mismatch: doc={} commit={:?}",
+                    doc.revision().get(),
+                    result.revision
+                ));
+            }
+        }
+        other => return Err(format!("expected committed redo, got {other:?}")),
+    }
+    if doc.rope().to_bytes() != case.expected_continued.as_bytes() {
+        return Err("redo did not replay exact continued bytes".to_string());
+    }
+    let extra_redo = doc
+        .redo(&mut anchors)
+        .map_err(|err| format!("second redo check failed: {err:?}"))?;
+    if !matches!(extra_redo, HistoryOutcome::NothingToDo) || doc.revision().get() != 3 {
+        return Err(format!("continuation left extra redo step: {extra_redo:?}"));
+    }
+
+    Ok(())
+}
+
+fn assert_multibyte_preamble_continuations() {
+    let cases = [
+        MultibyteContinuationCase {
+            label: "indented star after multibyte LF preamble",
+            prefix: "界é\n",
+            line: "  * é🙂",
+            suffix: "\nTail\n",
+            expected_insertion: "\n  * ",
+            expected_cursor_col: 4,
+            expected_source: "界é\n  * é🙂\nTail\n",
+            expected_continued: "界é\n  * é🙂\n  * \nTail\n",
+        },
+        MultibyteContinuationCase {
+            label: "indented ordered 9->10 after multibyte LF preamble",
+            prefix: "界é\n",
+            line: "  9. é🙂",
+            suffix: "\nTail\n",
+            expected_insertion: "\n  10. ",
+            expected_cursor_col: 6,
+            expected_source: "界é\n  9. é🙂\nTail\n",
+            expected_continued: "界é\n  9. é🙂\n  10. \nTail\n",
+        },
+    ];
+
+    for case in &cases {
+        assert_eq!(
+            format!("{}{}{}", case.prefix, case.line, case.suffix),
+            case.expected_source,
+            "{}",
+            case.label
+        );
+        let local_byte_end = case.line.len();
+        let local_scalar_end = case.line.chars().count();
+        let abs_byte_end = case.prefix.len() + local_byte_end;
+        let abs_scalar_end = case.prefix.chars().count() + local_scalar_end;
+        assert_ne!(local_byte_end, local_scalar_end, "{}", case.label);
+        assert_ne!(abs_byte_end, abs_scalar_end, "{}", case.label);
+        assert_ne!(abs_byte_end, local_byte_end, "{}", case.label);
+
+        let action = evaluate_list_enter(case.line, local_byte_end)
+            .expect("multibyte list item at byte end must continue");
+        assert_eq!(
+            action,
+            ListEnterAction::Continue {
+                insertion: case.expected_insertion.to_string(),
+                cursor_col: case.expected_cursor_col,
+            },
+            "{}",
+            case.label
+        );
+        let ListEnterAction::Continue {
+            insertion,
+            cursor_col,
+        } = action
+        else {
+            panic!("expected Continue action for {}", case.label);
+        };
+        assert_eq!(cursor_col, case.expected_cursor_col, "{}", case.label);
+
+        assert_eq!(
+            validate_continuation_round_trip(case, abs_byte_end, &insertion),
+            Ok(()),
+            "{}",
+            case.label
+        );
+
+        // Corrupted-coordinate negative controls through the exact same validation helper:
+        // inserting at line.len() without the preamble or at scalar-count coordinates must fail.
+        for (wrong_offset, wrong_kind) in [
+            (local_byte_end, "line-local byte offset without preamble"),
+            (abs_scalar_end, "absolute scalar-count coordinate"),
+            (local_scalar_end, "line-local scalar-count coordinate"),
+        ] {
+            let err = validate_continuation_round_trip(case, wrong_offset, &insertion)
+                .expect_err("wrong coordinate space must be rejected by exact-byte oracle");
+            assert!(
+                err.contains("published bytes mismatch") || err.contains("prepare rejected"),
+                "{} ({wrong_kind} at {wrong_offset}) unexpected error: {err}",
+                case.label
+            );
+        }
+    }
+}
+
+// traceability: F-037-UBI-01 - list continuation after a multibyte preamble commits at the absolute UTF-8 byte offset and replays through single-step undo and redo
+// mutant: build_list_continue_transaction anchors at line-local or scalar-count coordinates instead of cursor_byte_offset
 #[test]
 fn list_editing_preserves_canonical_source_and_revision() {
     // F-037-UBI-01: The system shall implement List / Indentation Editing without
@@ -75,6 +268,8 @@ fn list_editing_preserves_canonical_source_and_revision() {
     assert_eq!(indented, "  - Item 1");
     let dedented = dedent_list_line(&indented);
     assert_eq!(dedented, "- Item 1");
+
+    assert_multibyte_preamble_continuations();
 }
 
 #[test]
