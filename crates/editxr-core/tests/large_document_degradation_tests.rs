@@ -2,11 +2,13 @@
 
 use std::path::PathBuf;
 
+use editxr_core::command::AppCommand;
 use editxr_core::degradation::LARGE_FILE_THRESHOLD_BYTES;
-use editxr_core::state::{DocumentKey, EditorState, PathKey};
+use editxr_core::reducer::reduce;
+use editxr_core::state::{CoreOutcome, DocumentKey, EditorState, PathKey, SourceTarget};
 use editxr_document::{
-    Anchor, AnchorId, AnchorRef, DocumentRope, DocumentState, EditOp, LogicalPosition,
-    MutationOrigin, Transaction, TransactionId, TransactionMetadata,
+    Anchor, AnchorId, AnchorRef, BufferRevision, DocumentRope, DocumentState, EditOp,
+    LogicalPosition, MutationOrigin, Transaction, TransactionId, TransactionMetadata,
 };
 
 fn make_test_state(content: &str) -> EditorState {
@@ -35,6 +37,210 @@ fn make_test_state(content: &str) -> EditorState {
     state
 }
 
+fn source_target_for(state: &EditorState) -> SourceTarget {
+    SourceTarget {
+        document_key: state.document_key.expect("test state has document_key"),
+        path_key: state.path_key.clone().expect("test state has path_key"),
+    }
+}
+
+fn assert_degradation_flags(state: &EditorState, expect_large: bool) -> Result<(), String> {
+    if state.is_large_file_mode() != expect_large {
+        return Err(format!(
+            "large_file_mode mismatch: got {}, want {expect_large}",
+            state.is_large_file_mode()
+        ));
+    }
+    let expect_expensive_enabled = !expect_large;
+    if state.are_diagram_previews_enabled() != expect_expensive_enabled {
+        return Err(format!(
+            "diagram_previews_enabled mismatch: got {}, want {expect_expensive_enabled}",
+            state.are_diagram_previews_enabled(),
+        ));
+    }
+    if state.are_full_mcp_reads_enabled() != expect_expensive_enabled {
+        return Err(format!(
+            "full_document_mcp_reads_enabled mismatch: got {}, want {expect_expensive_enabled}",
+            state.are_full_mcp_reads_enabled(),
+        ));
+    }
+    if !state.degradation.bounded_editing_available {
+        return Err("bounded_editing_available must remain true".into());
+    }
+    Ok(())
+}
+
+fn verify_reducer_step(
+    state: &EditorState,
+    prev_rev: BufferRevision,
+    expected_bytes: &[u8],
+    expect_large: bool,
+) -> Result<(), String> {
+    let expected_rev = BufferRevision::from_u64(prev_rev.get() + 1);
+    if state.last_outcome != Some(CoreOutcome::Committed(expected_rev)) {
+        return Err(format!(
+            "expected CoreOutcome::Committed({expected_rev}), got {:?}",
+            state.last_outcome
+        ));
+    }
+    if state.document.revision() != expected_rev {
+        return Err(format!(
+            "revision mismatch: got {}, want {expected_rev}",
+            state.document.revision()
+        ));
+    }
+    let actual_bytes = state.document.rope().to_bytes();
+    if actual_bytes != expected_bytes {
+        return Err(format!(
+            "bytes mismatch: got {:?}, want {:?}",
+            String::from_utf8_lossy(&actual_bytes),
+            String::from_utf8_lossy(expected_bytes)
+        ));
+    }
+    assert_degradation_flags(state, expect_large)
+}
+
+fn verify_bounded_reducer_edit_and_replay(reported_size: u64, expect_large: bool) {
+    let initial_source = "# Large Doc\n";
+    let inserted = "edited ";
+    let edited_source = format!("{inserted}{initial_source}");
+
+    let mut state = make_test_state(initial_source);
+    let target = source_target_for(&state);
+    let initial_rev = state.document.revision();
+    let initial_bytes = state.document.rope().to_bytes();
+
+    state.apply_size_degradation(reported_size);
+    assert_eq!(
+        assert_degradation_flags(&state, expect_large),
+        Ok(()),
+        "policy flags after apply_size_degradation({reported_size})"
+    );
+    assert_eq!(state.document.revision(), initial_rev);
+    assert_eq!(state.document.rope().to_bytes(), initial_bytes);
+
+    // Bounded HumanInput SemanticEdit through reduce.
+    let tx = Transaction {
+        id: TransactionId(format!("tx-large-mode-{reported_size}")),
+        base_revision: initial_rev,
+        metadata: TransactionMetadata::default(),
+        origin: MutationOrigin::HumanInput,
+        ops: vec![EditOp::InsertText {
+            at: AnchorRef {
+                anchor_id: AnchorId("root".into()),
+                affinity: editxr_document::Affinity::After,
+            },
+            text: inserted.into(),
+        }],
+    };
+    let _ = reduce(
+        &mut state,
+        AppCommand::SemanticEdit {
+            target: target.clone(),
+            transaction: tx,
+            anchors: Vec::new(),
+        },
+    );
+    assert_eq!(
+        verify_reducer_step(&state, initial_rev, edited_source.as_bytes(), expect_large),
+        Ok(()),
+        "SemanticEdit through reduce at reported_size={reported_size}"
+    );
+
+    // SemanticUndo through reduce restores exact original bytes and advances revision once.
+    let rev_after_edit = state.document.revision();
+    let _ = reduce(
+        &mut state,
+        AppCommand::SemanticUndo {
+            target: target.clone(),
+        },
+    );
+    assert_eq!(
+        verify_reducer_step(
+            &state,
+            rev_after_edit,
+            initial_source.as_bytes(),
+            expect_large
+        ),
+        Ok(()),
+        "SemanticUndo through reduce at reported_size={reported_size}"
+    );
+
+    // SemanticRedo through reduce re-applies exact edited bytes and advances revision once.
+    let rev_after_undo = state.document.revision();
+    let _ = reduce(&mut state, AppCommand::SemanticRedo { target });
+    assert_eq!(
+        verify_reducer_step(
+            &state,
+            rev_after_undo,
+            edited_source.as_bytes(),
+            expect_large
+        ),
+        Ok(()),
+        "SemanticRedo through reduce at reported_size={reported_size}"
+    );
+}
+
+fn assert_oracle_rejects_corrupted_snapshots() {
+    let initial_source = "# Large Doc\n";
+    let expected_after = b"edited # Large Doc\n";
+
+    // Negative control 1: no-op snapshot (bytes/revision unchanged, no commit) despite bounded_editing_available=true.
+    let mut noop_state = make_test_state(initial_source);
+    let rev_before = noop_state.document.revision();
+    noop_state.apply_size_degradation(LARGE_FILE_THRESHOLD_BYTES + 1);
+    assert!(noop_state.degradation.bounded_editing_available);
+    assert!(
+        verify_reducer_step(&noop_state, rev_before, expected_after, true).is_err(),
+        "oracle must reject a no-op snapshot even when bounded_editing_available=true"
+    );
+
+    // Negative control 2: explicit reducer denial despite bounded_editing_available=true.
+    let mut denied_state = make_test_state(initial_source);
+    denied_state.apply_size_degradation(LARGE_FILE_THRESHOLD_BYTES + 1);
+    denied_state.last_outcome = Some(CoreOutcome::Rejected(
+        "large-file mode disabled edits".into(),
+    ));
+    assert!(denied_state.degradation.bounded_editing_available);
+    assert!(
+        verify_reducer_step(&denied_state, rev_before, expected_after, true).is_err(),
+        "oracle must reject a reducer denial snapshot even when bounded_editing_available=true"
+    );
+
+    // Negative control 3: edit committed, but large-file degradation was turned off to succeed.
+    let mut turned_off_state = make_test_state(initial_source);
+    let target = source_target_for(&turned_off_state);
+    turned_off_state.apply_size_degradation(LARGE_FILE_THRESHOLD_BYTES + 1);
+    let tx = Transaction {
+        id: TransactionId("tx-neg-turned-off".into()),
+        base_revision: rev_before,
+        metadata: TransactionMetadata::default(),
+        origin: MutationOrigin::HumanInput,
+        ops: vec![EditOp::InsertText {
+            at: AnchorRef {
+                anchor_id: AnchorId("root".into()),
+                affinity: editxr_document::Affinity::After,
+            },
+            text: "edited ".into(),
+        }],
+    };
+    let _ = reduce(
+        &mut turned_off_state,
+        AppCommand::SemanticEdit {
+            target,
+            transaction: tx,
+            anchors: Vec::new(),
+        },
+    );
+    turned_off_state.degradation.large_file_mode = false;
+    assert!(
+        verify_reducer_step(&turned_off_state, rev_before, expected_after, true).is_err(),
+        "oracle must reject a snapshot where large-file mode was disabled to admit the edit"
+    );
+}
+
+// traceability: F-048-UBI-01 - AC-LARGE-MODE-REDUCER-EDIT-01 large-file policy preserves canonical state and permits bounded HumanInput SemanticEdit, SemanticUndo, and SemanticRedo through reduce at threshold and threshold+1 while keeping expensive features disabled.
+// mutant: feed a captured no-op or CoreOutcome::Rejected snapshot (with bounded_editing_available=true) to verify_reducer_step (rejected by the same oracle used on live reduce output).
 #[test]
 fn large_document_degradation_preserves_canonical_source_and_revision() {
     // F-048-UBI-01: The system shall implement Large-Document Degradation without bypassing
@@ -54,6 +260,17 @@ fn large_document_degradation_preserves_canonical_source_and_revision() {
     // Canonical document state remains invariant
     assert_eq!(state.document.revision(), initial_rev);
     assert_eq!(state.document.rope().to_bytes(), initial_bytes);
+
+    // Exact boundary (normal mode) and threshold + 1 (large-file mode) through real reduce.
+    for (reported_size, expect_large) in [
+        (LARGE_FILE_THRESHOLD_BYTES, false),
+        (LARGE_FILE_THRESHOLD_BYTES + 1, true),
+    ] {
+        verify_bounded_reducer_edit_and_replay(reported_size, expect_large);
+    }
+
+    // Explicit negative controls through the same oracle.
+    assert_oracle_rejects_corrupted_snapshots();
 }
 
 #[test]
