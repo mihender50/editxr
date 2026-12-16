@@ -171,9 +171,10 @@ impl SessionTokens {
         if self.removed.swap(true, Ordering::SeqCst) {
             return;
         }
-        let _held = HELD_TOKENS
-            .lock()
-            .expect("IPC credential registry poisoned");
+        let Ok(_held) = HELD_TOKENS.lock() else {
+            // A damaged registry cannot authorize filesystem cleanup.
+            return;
+        };
         if fs::symlink_metadata(&self.path).is_ok_and(|meta| {
             meta.file_type().is_file() && (meta.dev(), meta.ino()) == self.identity
         }) {
@@ -185,9 +186,9 @@ impl SessionTokens {
 impl Drop for SessionTokens {
     fn drop(&mut self) {
         self.remove_own_file();
-        let mut held = HELD_TOKENS
-            .lock()
-            .expect("IPC credential registry poisoned");
+        let Ok(mut held) = HELD_TOKENS.lock() else {
+            return;
+        };
         let position = held
             .iter()
             .position(|identity| *identity == self.identity)
@@ -256,6 +257,127 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    // mutant: restore poisoned-registry expect calls in remove_own_file and Drop.
+    // traceability: untraced - CB-AUTH-POISON-01 isolated teardown poison regression (#1350); no feature mapping change authorized.
+    #[test]
+    fn cb_auth_poisoned_registry_cleanup() {
+        use std::process::{Command, Stdio};
+        use std::time::{Duration, Instant};
+        const MODE: &str = "EDITXR_AUTH_POISON_CHILD";
+        const MARKER: &str = "AUTH_POISON_ASSERTIONS_COMPLETE";
+        if let Ok(mode) = std::env::var(MODE) {
+            assert!(["revoke", "drop", "unwind"].contains(&mode.as_str()));
+            let scratch = Scratch::new();
+            let socket = scratch.0.join("own.sock");
+            let own = SessionTokens::create(&socket).unwrap();
+            let own_path = socket.with_extension("tokens");
+            let original = fs::read(&own_path).unwrap();
+            let replacement_socket = scratch.0.join("replacement.sock");
+            let replacement = SessionTokens::create(&replacement_socket).unwrap();
+            let replacement_path = replacement_socket.with_extension("tokens");
+            let retained = scratch.0.join("retained");
+            fs::rename(&replacement_path, &retained).unwrap();
+            let retained_bytes = fs::read(&retained).unwrap();
+            fs::write(&replacement_path, b"sentinel").unwrap();
+            let credentials = Arc::clone(&own.credentials);
+            assert_eq!(
+                credentials.session_role(Some("editor"), Some(&credentials.editor)),
+                SessionRole::Editor
+            );
+            assert_eq!(
+                credentials.session_role(Some("proposer"), Some(&credentials.proposer)),
+                SessionRole::Proposer
+            );
+            assert!(std::panic::catch_unwind(|| {
+                let _guard = HELD_TOKENS.lock().unwrap();
+                panic!("deliberate registry poison");
+            })
+            .is_err());
+            assert!(HELD_TOKENS.is_poisoned());
+            assert!(SessionTokens::create(&scratch.0.join("new.sock")).is_err());
+            assert!(!scratch.0.join("new.tokens").exists());
+            let owner = fs::metadata(&own_path).unwrap().uid();
+            assert!(reclaim_stale_tokens(&socket, owner).is_err());
+            assert!(reclaim_stale_tokens(&replacement_socket, owner).is_err());
+            match mode.as_str() {
+                "revoke" => {
+                    own.revoke();
+                    replacement.revoke();
+                    assert!(credentials.is_revoked());
+                    assert_eq!(
+                        credentials.session_role(Some("editor"), Some(&credentials.editor)),
+                        SessionRole::Reviewer
+                    );
+                    assert_eq!(
+                        credentials.session_role(Some("proposer"), Some(&credentials.proposer)),
+                        SessionRole::Reviewer
+                    );
+                    drop((own, replacement));
+                }
+                "drop" => drop((own, replacement)),
+                "unwind" => {
+                    assert!(std::panic::catch_unwind(move || {
+                        let _tokens = (own, replacement);
+                        panic!("deliberate outer unwind");
+                    })
+                    .is_err());
+                }
+                _ => unreachable!(),
+            }
+            assert!(HELD_TOKENS.is_poisoned());
+            assert!(
+                fs::read(&own_path).unwrap() == original,
+                "own artifact changed"
+            );
+            assert_eq!(fs::read(&replacement_path).unwrap(), b"sentinel");
+            assert!(
+                fs::read(&retained).unwrap() == retained_bytes,
+                "retained artifact changed"
+            );
+            println!("{MARKER}:{mode}");
+            return;
+        }
+        let scratch = Scratch::new();
+        let mut failures = Vec::new();
+        for mode in ["revoke", "drop", "unwind"] {
+            let output_path = scratch.0.join(mode);
+            let output = File::create(&output_path).unwrap();
+            let mut child = Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "authentication::tests::cb_auth_poisoned_registry_cleanup",
+                    "--exact",
+                    "--nocapture",
+                ])
+                .env(MODE, mode)
+                .stdout(Stdio::from(output.try_clone().unwrap()))
+                .stderr(Stdio::from(output))
+                .spawn()
+                .unwrap();
+            let deadline = Instant::now() + Duration::from_secs(30);
+            let status = loop {
+                if let Some(status) = child.try_wait().unwrap() {
+                    break Some(status);
+                }
+                if Instant::now() >= deadline {
+                    child.kill().unwrap();
+                    child.wait().unwrap();
+                    break None;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            };
+            let output = fs::read_to_string(output_path).unwrap();
+            if !status.is_some_and(|status| status.success())
+                || !output.contains(&format!("{MARKER}:{mode}"))
+            {
+                failures.push(format!(
+                    "{mode}: status={status:?}, completion marker missing={}\n{output}",
+                    !output.contains(&format!("{MARKER}:{mode}"))
+                ));
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 
     // mutant: omit current-PID fallback-name reclamation.
