@@ -313,6 +313,55 @@ pub(crate) fn hex_decode_32(s: &str) -> Option<[u8; 32]> {
 mod tests {
     use super::*;
 
+    // traceability: untraced - independent binary SHA-256 oracle for CX-SHA256-BOUNDARY-01 (#1350); spec excludes manifest changes.
+    #[test]
+    fn cx_sha256_binary_boundary_known_answers() {
+        // Fixed Python hashlib.sha256(bytes(range(length))) fixtures from the slice spec.
+        let vectors = [
+            (
+                55u8,
+                "463eb28e72f82e0a96c0a4cc53690c571281131f672aa229e0d45ae59b598b59",
+            ),
+            (
+                56,
+                "da2ae4d6b36748f2a318f23e7ab1dfdf45acdc9d049bd80e59de82a60895f562",
+            ),
+            (
+                63,
+                "29af2686fd53374a36b0846694cc342177e428d1647515f078784d69cdb9e488",
+            ),
+            (
+                64,
+                "fdeab9acf3710362bd2658cdc9a29e8f9c757fcf9811603a8c447cd1d9151108",
+            ),
+            (
+                65,
+                "4bfd2c8b6f1eec7a2afeb48b934ee4b2694182027e6d0fc075074f2fabb31781",
+            ),
+        ];
+        for (len, expected) in vectors {
+            let input: Vec<u8> = (0..len).collect();
+            assert_eq!(
+                hex_encode_32(&sha256(&input)),
+                expected,
+                "one-shot length {len}"
+            );
+            for chunk in [1, 7, 63, 64] {
+                let mut state = Sha256State::default();
+                state.update(&[]);
+                for part in input.chunks(chunk) {
+                    state.update(part);
+                    state.update(&[]);
+                }
+                assert_eq!(
+                    hex_encode_32(&state.finish()),
+                    expected,
+                    "streamed length {len}, chunk {chunk}"
+                );
+            }
+        }
+    }
+
     // traceability: F-053-UBI-02 - incremental SHA-256 matches the legacy digest across binary data and block boundaries.
     #[test]
     fn streamed_sha256_matches_legacy_digest_across_block_boundaries() {
