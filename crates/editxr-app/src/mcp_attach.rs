@@ -749,22 +749,38 @@ mod tests {
     }
 
     #[cfg(unix)]
-    // mutant: include stale sockets or other-uid sockets during /tmp fallback discovery
-    // traceability: untraced #1321 - R2 /tmp fallback naming discovery ignores stale and other-uid entries
+    // mutant: (1) mechanism RED: clone stale UnixListener fd before drop in old test shape -> fails with multiple live sockets 9001, 9003; (2) production mutant: skip connect-failure check in discover_live_socket_in so stale path is accepted -> fails with multiple live sockets 9001, 9003
+    // traceability: untraced #253 #1321 - FMA-01..03 /tmp fallback discovery skips a dead stale socket regardless of fd inheritance and refuses two live owned sockets
     #[test]
     fn tmp_fallback_discovery_selects_single_live_owned_socket_and_skips_stale() {
         use super::unix_bridge::discover_live_socket_in;
-        use std::os::unix::net::UnixListener;
+        use std::os::unix::fs::FileTypeExt as _;
+        use std::os::unix::net::{UnixDatagram, UnixListener, UnixStream};
 
         let uid = rustix::process::getuid().as_raw();
         let dir = std::path::PathBuf::from(format!("/tmp/exmcp-unit-{}-{uid}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("mkdir");
 
-        // Stale socket left on disk after listener drop.
+        // Stale socket inode on disk that never enters SOCK_STREAM listen() state.
+        // Unlike UnixListener::bind + drop, a SOCK_DGRAM bind cannot accept stream
+        // connects on Linux or macOS even if a parallel test's child process holds
+        // an inherited fd (e.g. fork-before-exec on Linux or socket()+FIOCLEX on macOS; FMA-03).
         let stale_path = dir.join(format!("editxr.{uid}.9001.sock"));
-        let stale = UnixListener::bind(&stale_path).expect("bind stale");
+        let stale = UnixDatagram::bind(&stale_path).expect("bind stale");
+        let inherited_clone = stale.try_clone().expect("clone stale fd");
         drop(stale);
+        assert!(
+            std::fs::symlink_metadata(&stale_path)
+                .expect("stale metadata")
+                .file_type()
+                .is_socket(),
+            "stale path must remain a socket inode on disk"
+        );
+        assert!(
+            UnixStream::connect(&stale_path).is_err(),
+            "stale socket must refuse stream connect even while cloned fd is alive"
+        );
 
         // Unrelated uid socket name should be ignored.
         let other_uid = uid.saturating_add(1);
@@ -775,9 +791,35 @@ mod tests {
         let live_path = dir.join(format!("editxr.{uid}.9003.sock"));
         let _live = UnixListener::bind(&live_path).expect("bind live");
 
+        // FMA-03: discovery skips the stale entry even while a duplicate of its fd is alive.
+        let (found_path, _stream_with_clone) =
+            discover_live_socket_in(&dir, false, uid).expect("discover single live with clone");
+        assert_eq!(found_path, live_path);
+
+        // FMA-01: after the duplicate fd is also closed, the stale inode returns ECONNREFUSED
+        // and discovery still returns only the live owned socket.
+        drop(inherited_clone);
+        let err = UnixStream::connect(&stale_path).expect_err("dropped stale must refuse connect");
+        assert_eq!(err.kind(), std::io::ErrorKind::ConnectionRefused);
         let (found_path, _stream) =
             discover_live_socket_in(&dir, false, uid).expect("discover single live");
         assert_eq!(found_path, live_path);
+
+        // FMA-02: two live owned sockets still trigger the multiple-sockets refusal naming both pids.
+        let second_live_path = dir.join(format!("editxr.{uid}.9004.sock"));
+        let _second_live = UnixListener::bind(&second_live_path).expect("bind second live");
+        let multi_err = discover_live_socket_in(&dir, false, uid)
+            .expect_err("two live owned sockets must be refused");
+        assert!(
+            multi_err.contains("multiple live editxr sockets found")
+                && multi_err.contains("9003")
+                && multi_err.contains("9004"),
+            "expected multiple-sockets refusal naming 9003 and 9004, got: {multi_err}"
+        );
+        assert!(
+            !multi_err.contains("9001") && !multi_err.contains("9002"),
+            "refusal must not name stale (9001) or other-uid (9002) sockets: {multi_err}"
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }
