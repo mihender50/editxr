@@ -11406,8 +11406,20 @@ struct ReplaceField {
     session: Option<(String, String, BufferRevision)>,
 }
 
-/// Whether `found` shares a byte with text a one-at-a-time replace inserted
-/// (`inserted` is sorted and disjoint).
+/// Returns `true` when `found` is excluded for the current one-at-a-time replace
+/// session (`ReplaceField::session`), given `inserted` byte ranges that are sorted
+/// and disjoint.
+///
+/// Exclusion rule (matches are non-empty, `found.start < found.end`):
+/// - Any match sharing at least one byte with an earlier non-empty inserted
+///   replacement range is excluded — even when `found` also covers original
+///   document bytes before or after that range (partial overlap or containment).
+/// - Any match strictly spanning a prior empty replacement point `p..p`
+///   (`found.start < p && p < found.end`, from replacing a match with `""`) is
+///   also excluded.
+/// - Adjacent non-overlapping matches (`range.end == found.start` or
+///   `found.end == range.start`, including empty replacement points at a match
+///   boundary) are not excluded.
 fn overlaps_inserted(inserted: &[std::ops::Range<usize>], found: &std::ops::Range<usize>) -> bool {
     let at = inserted.partition_point(|range| range.end <= found.start);
     inserted
@@ -32383,6 +32395,139 @@ after
         app.handle_key("ctrl+a");
         assert_eq!((app.cursor_row, app.cursor_col), (1, 0));
         assert_eq!(app.selection_range(), None);
+    }
+
+    // traceability: untraced - #1328 ED-P3-01 overlaps_inserted boundary and partial-overlap rule (post-v1 find-replace1).
+    // mutant: replace `range.start < found.end` in overlaps_inserted with full containment `range.start <= found.start && found.end <= range.end`; partial overlaps covering original + inserted text and matches spanning an empty replacement point are no longer excluded.
+    #[test]
+    fn overlaps_inserted_excludes_partial_overlap_with_original_text_and_spanned_empty_point() {
+        // Non-empty inserted replacement range [4..8]: any shared byte is excluded,
+        // even when `found` also covers original text before or after [4..8].
+        let non_empty_range = 4..8;
+        let non_empty = std::slice::from_ref(&non_empty_range);
+        assert!(
+            overlaps_inserted(non_empty, &(2..5)),
+            "original prefix + inserted prefix must be excluded"
+        );
+        assert!(
+            overlaps_inserted(non_empty, &(7..10)),
+            "inserted suffix + original suffix must be excluded"
+        );
+        assert!(
+            overlaps_inserted(non_empty, &(2..10)),
+            "match covering original text on both sides of inserted range must be excluded"
+        );
+        assert!(
+            overlaps_inserted(non_empty, &(5..7)),
+            "match wholly inside inserted range must be excluded"
+        );
+        assert!(
+            !overlaps_inserted(non_empty, &(0..4)),
+            "adjacent original match ending at inserted start is not excluded"
+        );
+        assert!(
+            !overlaps_inserted(non_empty, &(8..12)),
+            "adjacent original match starting at inserted end is not excluded"
+        );
+
+        // Prior empty replacement point [4..4]: strictly spanning it is excluded,
+        // while matches merely adjacent at byte 4 are not excluded.
+        let empty_point_range = 4..4;
+        let empty_point = std::slice::from_ref(&empty_point_range);
+        assert!(
+            overlaps_inserted(empty_point, &(2..6)),
+            "match strictly spanning an empty replacement point must be excluded"
+        );
+        assert!(
+            overlaps_inserted(empty_point, &(3..5)),
+            "minimal match spanning an empty replacement point must be excluded"
+        );
+        assert!(
+            !overlaps_inserted(empty_point, &(0..4)),
+            "match ending at an empty replacement point is not excluded"
+        );
+        assert!(
+            !overlaps_inserted(empty_point, &(4..8)),
+            "match starting at an empty replacement point is not excluded"
+        );
+
+        // Multiple sorted, disjoint inserted ranges and empty slice.
+        let multi = [2..4, 8..8, 12..15];
+        assert!(!overlaps_inserted(&multi, &(4..8)));
+        assert!(!overlaps_inserted(&multi, &(8..12)));
+        assert!(overlaps_inserted(&multi, &(7..9)));
+        assert!(overlaps_inserted(&multi, &(10..13)));
+        assert!(!overlaps_inserted(&[], &(0..2)));
+    }
+
+    // traceability: untraced - #1328 ED-P3-01 replace_one session excludes matches covering both original and inserted text or spanning a prior empty replacement point (post-v1 find-replace1).
+    // mutant: replace `range.start < found.end` in overlaps_inserted with full containment `range.start <= found.start && found.end <= range.end`; replace_one replaces the partial-overlap and empty-point-spanning matches instead of stopping at "Replace: no match".
+    #[test]
+    fn replace_one_excludes_match_covering_original_and_inserted_text_and_spanned_empty_point() {
+        let open_replace = |app: &mut EditorApp, query: &str, replacement: &str| {
+            app.open_command_palette();
+            app.command_palette.set_query("Find and Replace");
+            assert_eq!(
+                app.command_palette
+                    .selected_command()
+                    .map(|command| command.id.as_str()),
+                Some("find.replace")
+            );
+            app.handle_key("enter");
+            for ch in query.chars() {
+                app.handle_key(&ch.to_string());
+            }
+            app.handle_key("tab");
+            for ch in replacement.chars() {
+                app.handle_key(&ch.to_string());
+            }
+        };
+
+        let doc_text =
+            |app: &EditorApp| String::from_utf8(app.document_bytes()).expect("utf-8 document");
+
+        // 1. Inserted suffix + original suffix ("ab" at 1..3 in "babab\n" after
+        // replacing 0..2 with "ba") is excluded, while the disjoint original "ab"
+        // at 3..5 is still replaced.
+        let (mut app, _dir) = create_test_app("abbab\n");
+        open_replace(&mut app, "ab", "ba");
+        app.handle_key("enter");
+        assert_eq!(doc_text(&app), "babab\n");
+        assert_eq!(app.find_notice.as_deref(), Some("Replaced 1; 1 left"));
+        app.handle_key("enter");
+        assert_eq!(doc_text(&app), "babba\n");
+        assert_eq!(app.find_notice.as_deref(), Some("Replaced 1; 0 left"));
+        let rev = app.editor_state.document.revision();
+        app.handle_key("enter");
+        assert_eq!(app.find_notice.as_deref(), Some("Replace: no match"));
+        assert_eq!(doc_text(&app), "babba\n");
+        assert_eq!(app.editor_state.document.revision(), rev);
+
+        // 2. Original prefix + inserted prefix ("ab" at 0..2 in "aba\n" after
+        // replacing 1..3 with "ba") is excluded for the session.
+        let (mut app, _dir) = create_test_app("aab\n");
+        open_replace(&mut app, "ab", "ba");
+        app.handle_key("enter");
+        assert_eq!(doc_text(&app), "aba\n");
+        assert_eq!(app.find_notice.as_deref(), Some("Replaced 1; 0 left"));
+        let rev = app.editor_state.document.revision();
+        app.handle_key("enter");
+        assert_eq!(app.find_notice.as_deref(), Some("Replace: no match"));
+        assert_eq!(doc_text(&app), "aba\n");
+        assert_eq!(app.editor_state.document.revision(), rev);
+
+        // 3. Prior empty replacement point ("ab" at 0..2 in "ab\n" after deleting
+        // 1..3 from "aabb\n", leaving empty range 1..1) is excluded for the session.
+        let (mut app, _dir) = create_test_app("aabb\n");
+        open_replace(&mut app, "ab", "");
+        app.handle_key("enter");
+        assert_eq!(doc_text(&app), "ab\n");
+        assert_eq!(app.find_notice.as_deref(), Some("Replaced 1; 0 left"));
+        let rev = app.editor_state.document.revision();
+        app.handle_key("enter");
+        assert_eq!(app.find_notice.as_deref(), Some("Replace: no match"));
+        assert_eq!(doc_text(&app), "ab\n");
+        assert_eq!(app.editor_state.document.revision(), rev);
     }
 }
 
