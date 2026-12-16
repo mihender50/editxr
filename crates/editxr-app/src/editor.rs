@@ -8542,7 +8542,77 @@ impl EditorApp {
             }
         }
 
+        // Optional margin planning cannot affect the completed visible frame.
+        self.admit_truncating_overscan(width, text_height);
         frame
+    }
+
+    /// Records truncating visual rows and display columns, excluding the gutter.
+    fn admit_truncating_overscan(&mut self, width: u16, text_height: usize) {
+        use editxr_core::viewport_cache::{plan_overscan, DocumentExtent, Region};
+        let margins = self.overscan_request.clamp();
+        if margins == editxr_core::viewport_cache::OverscanMargins::default() {
+            self.overscan_admitted = editxr_core::viewport_cache::OverscanPlan::default();
+            return;
+        }
+        let gutter = if self.gutter_visible(width) {
+            self.gutter_width()
+        } else {
+            0
+        };
+        let first_col = self.view_offsets.hscroll;
+        let end_col = first_col.saturating_add(usize::from(width.saturating_sub(gutter)));
+        let projection = self.projection_ref().filter(|_| !self.raw_view);
+        let lines = self.line_count();
+        let first_row = projection.map_or(self.scroll_offset, |p| {
+            p.screen_rows_between(0, self.scroll_offset)
+        });
+        let total_rows = projection.map_or(lines, |p| p.screen_rows_between(0, lines));
+        // As on the wrapped path, scan widths only when horizontal work is requested.
+        let widest = if margins.left > 0 || margins.right > 0 {
+            (0..lines)
+                .map(|row| {
+                    let line = self
+                        .editor_state
+                        .document
+                        .rope()
+                        .line_to_string(row)
+                        .unwrap_or_default();
+                    let text = line.trim_end_matches(&['\r', '\n'][..]);
+                    let rendered = projection.map(|p| {
+                        let glyphs = p.project_line(
+                            row,
+                            text,
+                            self.line_revealed(row).then_some(self.cursor_col),
+                        );
+                        let mut rendered = String::new();
+                        for glyph in glyphs.into_iter().filter(|glyph| glyph.columns > 0) {
+                            rendered.push(glyph.ch);
+                            if let Some(tail) = glyph.tail {
+                                rendered.push_str(&tail);
+                            }
+                        }
+                        rendered
+                    });
+                    let text = rendered.as_deref().unwrap_or(text);
+                    column_of_byte(text, text.len())
+                })
+                .max()
+                .unwrap_or(0)
+        } else {
+            0
+        };
+        self.overscan_admitted = plan_overscan(
+            &Region {
+                rows: first_row..first_row.saturating_add(text_height),
+                cols: first_col..end_col,
+            },
+            DocumentExtent {
+                rows: total_rows,
+                cols: widest.max(end_col),
+            },
+            margins,
+        );
     }
 
     /// Soft-wrap frame rendering through `ReflowLayout` (F-031).
@@ -35132,5 +35202,220 @@ mod style_test_environment {
         release_second.expect("release second child");
         assert_success(TEST, &first.expect("wait first child"));
         assert_success(TEST, &second.expect("wait second child"));
+    }
+}
+
+#[cfg(test)]
+mod p3fix_386_overscan_tests {
+    use super::tests::create_test_app;
+    use super::*;
+    use editxr_core::viewport_cache::{OverscanMargins, OverscanPlan, OverscanRequest, Region};
+
+    fn plan(
+        rows: std::ops::Range<usize>,
+        cols: std::ops::Range<usize>,
+        extent: (usize, usize),
+        margins: OverscanMargins,
+    ) -> OverscanPlan {
+        // Independent rectangle oracle: these fixtures request margins past every edge.
+        OverscanPlan {
+            margins,
+            top: Region {
+                rows: 0..rows.start,
+                cols: 0..extent.1,
+            },
+            bottom: Region {
+                rows: rows.end..extent.0,
+                cols: 0..extent.1,
+            },
+            left: Region {
+                rows: rows.clone(),
+                cols: 0..cols.start,
+            },
+            right: Region {
+                rows,
+                cols: cols.end..extent.1,
+            },
+        }
+    }
+
+    // mutant: omit admit_truncating_overscan at the end of render_frame.
+    // traceability: untraced - OSC-P3-01 exact clipped truncating vertical admission (EX-386).
+    #[test]
+    fn osc_p3_01_truncating_vertical_margins_clip_to_document() {
+        let text = (0..20).map(|_| "plain").collect::<Vec<_>>().join("\n");
+        let (mut app, _dir) = create_test_app(&text);
+        app.set_soft_wrap(false);
+        app.line_numbers = LineNumberMode::Visible;
+        app.scroll_offset = 5;
+        app.cursor_row = 6;
+        app.set_overscan_request(OverscanRequest {
+            top: 8,
+            bottom: 30,
+            left: 0,
+            right: 0,
+        });
+        let _ = app.render_frame(20, 5);
+        assert_eq!(app.scroll_offset, 5);
+        assert_eq!(
+            app.overscan_admitted,
+            plan(
+                5..9,
+                0..17,
+                (20, 17),
+                OverscanMargins {
+                    top: 8,
+                    bottom: 30,
+                    left: 0,
+                    right: 0
+                }
+            )
+        );
+    }
+
+    // mutant: omit admit_truncating_overscan at the end of render_frame; count bytes or include gutter columns in the horizontal extent.
+    // traceability: untraced - OSC-P3-02 display-column admission excludes chrome and preserves frame/caret/scroll (EX-386).
+    #[test]
+    fn osc_p3_02_truncating_horizontal_margins_preserve_visible_state() {
+        // Twenty clusters: each 漢 is two columns and e + combining acute is one.
+        let text = "漢e\u{301}".repeat(20);
+        let (mut app, _dir) = create_test_app(&text);
+        app.set_soft_wrap(false);
+        app.line_numbers = LineNumberMode::Visible;
+        app.cursor_col = 48; // Eight six-byte clusters, twenty-four display columns.
+        app.view_offsets.hscroll = 10;
+        let zero = app.render_frame(20, 5);
+        let state = (
+            app.cursor_row,
+            app.cursor_col,
+            app.scroll_offset,
+            app.view_offsets.hscroll,
+            app.user_scrolled,
+        );
+        assert_eq!(state.3, 10);
+        app.set_overscan_request(OverscanRequest {
+            top: 0,
+            bottom: 0,
+            left: 30,
+            right: 100,
+        });
+        let with = app.render_frame(20, 5);
+        assert_eq!(
+            app.overscan_admitted,
+            plan(
+                0..1,
+                10..28,
+                (1, 60),
+                OverscanMargins {
+                    top: 0,
+                    bottom: 0,
+                    left: 30,
+                    right: 100
+                }
+            )
+        );
+        assert_eq!(
+            (
+                app.cursor_row,
+                app.cursor_col,
+                app.scroll_offset,
+                app.view_offsets.hscroll,
+                app.user_scrolled
+            ),
+            state
+        );
+        assert_eq!(with.cursor(), zero.cursor());
+        for row in 0..5 {
+            for col in 0..20 {
+                assert_eq!(
+                    with.cell(CellPosition { row, col }),
+                    zero.cell(CellPosition { row, col }),
+                    "cell {row},{col}"
+                );
+            }
+        }
+        for width in [1_u16, 2, 3] {
+            app.set_overscan_request(OverscanRequest::default());
+            let zero = app.render_frame(width, 5);
+            let offsets = (app.scroll_offset, app.view_offsets.hscroll);
+            app.set_overscan_request(OverscanRequest {
+                top: 0,
+                bottom: 0,
+                left: 30,
+                right: 100,
+            });
+            let with = app.render_frame(width, 5);
+            assert_eq!((app.scroll_offset, app.view_offsets.hscroll), offsets);
+            assert_eq!(with.cursor(), zero.cursor());
+            for row in 0..5 {
+                for col in 0..width {
+                    assert_eq!(
+                        with.cell(CellPosition { row, col }),
+                        zero.cell(CellPosition { row, col })
+                    );
+                }
+            }
+        }
+    }
+
+    // mutant: omit admit_truncating_overscan at the end of render_frame, retaining the wrapped plan.
+    // traceability: untraced - OSC-P3-03 truncating frame replaces stale wrapped admission and zero margins clear regions (EX-386).
+    #[test]
+    fn osc_p3_03_truncating_replaces_wrapped_plan_and_zero_clears() {
+        let text = (0..20).map(|_| "plain").collect::<Vec<_>>().join("\n");
+        let (mut app, _dir) = create_test_app(&text);
+        app.set_soft_wrap(true);
+        app.set_overscan_request(OverscanRequest {
+            top: 2,
+            bottom: 2,
+            left: 0,
+            right: 0,
+        });
+        let _ = app.render_frame(20, 5);
+        let wrapped = app.overscan_admitted.clone();
+        assert!(
+            !wrapped.bottom.rows.is_empty(),
+            "seed nonempty wrapped admission"
+        );
+        app.set_soft_wrap(false);
+        app.line_numbers = LineNumberMode::Visible;
+        app.scroll_offset = 5;
+        app.cursor_row = 6;
+        app.set_overscan_request(OverscanRequest {
+            top: 8,
+            bottom: 30,
+            left: 0,
+            right: 0,
+        });
+        let _ = app.render_frame(20, 5);
+        assert_eq!(
+            app.overscan_admitted,
+            plan(
+                5..9,
+                0..17,
+                (20, 17),
+                OverscanMargins {
+                    top: 8,
+                    bottom: 30,
+                    left: 0,
+                    right: 0
+                }
+            )
+        );
+        assert_ne!(app.overscan_admitted, wrapped);
+        app.set_overscan_request(OverscanRequest::default());
+        let _ = app.render_frame(20, 5);
+        assert_eq!(app.overscan_admitted.margins, OverscanMargins::default());
+        for region in [
+            &app.overscan_admitted.top,
+            &app.overscan_admitted.bottom,
+            &app.overscan_admitted.left,
+            &app.overscan_admitted.right,
+        ] {
+            assert!(
+                region.rows.is_empty() || region.cols.is_empty(),
+                "zero request clears {region:?}"
+            );
+        }
     }
 }
