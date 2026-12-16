@@ -3992,6 +3992,35 @@ impl EditorApp {
         }
     }
 
+    /// Clears the selection when an external reload left its anchor outside the
+    /// new document: a row past the last line, a column past the end of its
+    /// line, or a column inside a character. A selection whose anchor is still
+    /// inside the document is left alone. Returns true when it cleared one
+    /// (TRSEL-01, TRSEL-03).
+    fn clear_selection_if_anchor_outside_document(&mut self) -> bool {
+        let anchor = match (self.selection_anchor_row, self.selection_anchor_col) {
+            (None, None) => return false,
+            (Some(row), Some(col)) => Some((row, col)),
+            _ => None,
+        };
+        let inside = anchor.is_some_and(|(row, col)| {
+            row < self.line_count()
+                && self
+                    .editor_state
+                    .document
+                    .rope()
+                    .line_to_string(row)
+                    .map(|line| line.trim_end_matches(&['\r', '\n'][..]).to_string())
+                    .is_some_and(|line| col <= line.len() && line.is_char_boundary(col))
+        });
+        if inside {
+            return false;
+        }
+        self.selection_anchor_row = None;
+        self.selection_anchor_col = None;
+        true
+    }
+
     /// Replays one recorded edit in the direction the key asked for.
     ///
     /// Undo and redo are new commits through [`editxr_document::DocumentState`],
@@ -7438,8 +7467,13 @@ impl EditorApp {
                 self.reload.attempts = 0;
                 self.projection_cache = None;
                 self.clamp_cursor();
+                let cleared = self.clear_selection_if_anchor_outside_document();
                 self.conflict_diff_lines = None;
-                self.notification = Some("Reloaded from disk".into());
+                self.notification = Some(if cleared {
+                    "Reloaded from disk; selection cleared".into()
+                } else {
+                    "Reloaded from disk".into()
+                });
                 self.run_effects(effects);
                 self.recompute_git_diff();
             }
@@ -7507,8 +7541,13 @@ impl EditorApp {
             self.run_effects(effects);
             self.projection_cache = None;
             self.clamp_cursor();
+            let cleared = self.clear_selection_if_anchor_outside_document();
             self.conflict_diff_lines = None;
-            self.notification = Some("Reloaded disk version".into());
+            self.notification = Some(if cleared {
+                "Reloaded disk version; selection cleared".into()
+            } else {
+                "Reloaded disk version".into()
+            });
             self.recompute_git_diff();
         } else {
             let local = self.editor_state.document.rope();
@@ -20320,6 +20359,76 @@ external
             .is_some_and(|m| m.contains("Unsupported")));
     }
 
+    /// Rewrites the watched file and steps the loop until the buffer holds `after`.
+    fn reload_externally_to(app: &mut EditorApp, path: &std::path::Path, after: &str) {
+        std::fs::write(path, after).unwrap();
+        let mut screen = Screen::default();
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while app.document_bytes() != after.as_bytes() && Instant::now() < deadline {
+            step(app, &mut screen);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(
+            app.document_bytes(),
+            after.as_bytes(),
+            "reload did not install"
+        );
+    }
+
+    // mutant: TRSEL-01/02 drop the clear_selection_if_anchor_outside_document() call after clamp_cursor() in drain_reload_reads.
+    // traceability: F-006-UNW-01 F-006-UNW-02 - #1350 TRSEL-01 TRSEL-02 an external reload that removes the anchored line clears the selection and says so.
+    #[test]
+    fn reload_that_removes_the_anchored_line_clears_the_selection_and_says_so() {
+        let (mut app, _dir) = create_test_app("one\ntwo\nthree\nfour\nfive\n");
+        let path = arm_polling_watcher(&mut app);
+        app.cursor_row = 4;
+        app.cursor_col = 0;
+        app.selection_anchor_row = Some(4);
+        app.selection_anchor_col = Some(0);
+        reload_externally_to(&mut app, &path, "only\n");
+        assert_eq!(app.selection_anchor_row, None);
+        assert_eq!(app.selection_anchor_col, None);
+        assert!(app.cursor_row < app.line_count());
+        assert_eq!(
+            app.notification.as_deref(),
+            Some("Reloaded from disk; selection cleared")
+        );
+    }
+
+    // mutant: TRSEL-03 clear the selection on every reload (drop the inside check).
+    // traceability: F-006-UBI-01 - #1350 TRSEL-03 a selection whose anchor is still inside the reloaded document is kept, with the plain notice.
+    #[test]
+    fn reload_keeps_a_selection_whose_anchor_is_still_inside_the_document() {
+        let (mut app, _dir) = create_test_app("one\ntwo\nthree\nfour\nfive\n");
+        let path = arm_polling_watcher(&mut app);
+        app.selection_anchor_row = Some(0);
+        app.selection_anchor_col = Some(2);
+        reload_externally_to(&mut app, &path, "one\nTWO\nTHREE\nFOUR\nFIVE\n");
+        assert_eq!(app.selection_anchor_row, Some(0));
+        assert_eq!(app.selection_anchor_col, Some(2));
+        assert_eq!(app.notification.as_deref(), Some("Reloaded from disk"));
+    }
+
+    // mutant: TRSEL-01 check only the anchor row and not the column (drop the col <= len && is_char_boundary test).
+    // traceability: F-006-UNW-01 - #1350 TRSEL-01 a reload that leaves the anchor row but puts its column inside a character, or past the line end, clears the selection.
+    #[test]
+    fn reload_clears_an_anchor_column_inside_a_character_or_past_the_line() {
+        for (anchor_col, after) in [(1, "\u{e9}t\u{e9}\n"), (6, "abc\n")] {
+            let (mut app, _dir) = create_test_app("abcdefgh\nrow two\n");
+            let path = arm_polling_watcher(&mut app);
+            app.selection_anchor_row = Some(0);
+            app.selection_anchor_col = Some(anchor_col);
+            reload_externally_to(&mut app, &path, after);
+            assert_eq!(app.selection_anchor_row, None, "col {anchor_col}");
+            assert_eq!(app.selection_anchor_col, None, "col {anchor_col}");
+            assert_eq!(
+                app.notification.as_deref(),
+                Some("Reloaded from disk; selection cleared"),
+                "col {anchor_col}"
+            );
+        }
+    }
+
     // traceability: F-013-UNW-01 - an edit made while a clean reload read is in flight is never overwritten by the stale read.
     #[test]
     fn stale_reload_read_is_discarded_when_the_user_edited_meanwhile() {
@@ -21694,6 +21803,48 @@ external
         }
         assert_eq!(app.document_bytes(), b"External disk version\n");
         assert!(app.editor_state.document.is_clean());
+    }
+
+    // mutant: TRSEL-01 drop the clear_selection_if_anchor_outside_document() call after clamp_cursor() in drain_conflict_reads.
+    // traceability: F-006-UNW-01 F-006-UNW-02 - #1350 TRSEL-01 TRSEL-02 the conflict-modal Reload clears an anchor the disk version removed and says so.
+    #[test]
+    fn conflict_reload_clears_an_anchor_the_disk_version_removed() {
+        let (mut app, _dir) = create_test_app("one\ntwo\nthree\nfour\nfive\n");
+        app.handle_key("x");
+        let path = app
+            .editor_state
+            .path_key
+            .as_ref()
+            .unwrap()
+            .canonical_path
+            .clone();
+        std::fs::write(&path, "only\n").unwrap();
+        arm_conflict_modal(&mut app);
+        app.editor_state
+            .conflict_modal
+            .as_mut()
+            .unwrap()
+            .disk_identity =
+            editxr_fs::FileIdentity::from_metadata(&std::fs::metadata(&path).unwrap())
+                .to_disk_identity();
+        app.cursor_row = 4;
+        app.cursor_col = 0;
+        app.selection_anchor_row = Some(4);
+        app.selection_anchor_col = Some(0);
+        app.handle_key("r");
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while app.conflict_read_pending.is_some() && Instant::now() < deadline {
+            app.drain_conflict_reads();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(app.document_bytes(), b"only\n");
+        assert_eq!(app.selection_anchor_row, None);
+        assert_eq!(app.selection_anchor_col, None);
+        assert!(app.cursor_row < app.line_count());
+        assert_eq!(
+            app.notification.as_deref(),
+            Some("Reloaded disk version; selection cleared")
+        );
     }
 
     // traceability: F-014-EVT-01 - the production polling adapter observes external dirty-file writes and opens the reducer-owned conflict modal.
