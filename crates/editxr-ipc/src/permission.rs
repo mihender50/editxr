@@ -246,17 +246,20 @@ impl AgentPermissionProfile {
     /// Computes `self ∩ other` where the most restrictive rule wins on every dimension.
     #[must_use]
     pub fn intersect(&self, other: &Self) -> Self {
+        let mutate_document = self.mutate_document.intersect(&other.mutate_document);
         Self {
             read_document: self.read_document.intersect(&other.read_document),
-            mutate_document: self.mutate_document.intersect(&other.mutate_document),
             propose_transaction: self.propose_transaction && other.propose_transaction,
             navigate_human_ui: self.navigate_human_ui && other.navigate_human_ui,
             read_git: self.read_git && other.read_git,
             request_external_execution: self.request_external_execution
                 && other.request_external_execution,
+            // Propose-only when either input is, or when the effective mutation scope is `Deny`
+            // (a `Deny` on either operand makes it `Deny`), so the flag is operand-order independent.
             propose_only: self.propose_only
                 || other.propose_only
-                || (self.mutate_document == ScopeRule::Deny),
+                || mutate_document == ScopeRule::Deny,
+            mutate_document,
         }
     }
 
