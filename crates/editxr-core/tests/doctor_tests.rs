@@ -310,3 +310,133 @@ fn f030_every_component_failing_still_yields_a_full_redacted_report() {
     assert!(!output.contains("gho_secret_token_value"));
     assert!(output.contains("COPILOT_TOKEN=[REDACTED]"));
 }
+
+fn validate_doctor_report(
+    report: &editxr_core::doctor::DoctorReport,
+    rendered: &str,
+    expected: &HashMap<&str, ComponentStatus>,
+) -> Result<(), String> {
+    if report.probes.len() != expected.len() {
+        return Err("wrong probe count".into());
+    }
+    let mut seen = std::collections::HashSet::new();
+    for probe in &report.probes {
+        if !seen.insert(probe.name.as_str()) {
+            return Err(format!("duplicate probe: {}", probe.name));
+        }
+        let Some(status) = expected.get(probe.name.as_str()) else {
+            return Err(format!("unexpected probe: {}", probe.name));
+        };
+        if probe.status != *status {
+            return Err(format!("wrong status: {}", probe.name));
+        }
+        let tag = match status {
+            ComponentStatus::Healthy => "[OK]",
+            ComponentStatus::Unavailable => "[UNAVAIL]",
+            ComponentStatus::ActionRequired => "[ACTION]",
+            ComponentStatus::Degraded => return Err("unexpected expected status".into()),
+        };
+        // Match the complete named component line, including its own status tag.
+        let line = format!("{tag:<11} {}: {}", probe.name, probe.details);
+        if rendered.lines().filter(|actual| *actual == line).count() != 1 {
+            return Err(format!("wrong rendered line: {}", probe.name));
+        }
+    }
+    Ok(())
+}
+
+// traceability: untraced - CB-DOCTOR-MIXED-01 checks local F-030 report consistency; issue #1350 forbids manifest edits.
+// mutant: captured Codex CLI mismatch status changed to Healthy before the shared validator.
+#[test]
+fn cb_doctor_mixed_probe_matrix() {
+    for mask in 0_u8..32 {
+        let input = DoctorProbesInput {
+            has_git: mask & 1 != 0,
+            has_osc52: mask & 2 != 0,
+            mcp_reachable: mask & 4 != 0,
+            codex_version_match: mask & 8 != 0,
+            copilot_permitted: mask & 16 != 0,
+            env_vars: HashMap::new(),
+        };
+        let mut expected = HashMap::from([("Filesystem", ComponentStatus::Healthy)]);
+        for (name, available, absent_status) in [
+            ("Git Worktree", input.has_git, ComponentStatus::Unavailable),
+            (
+                "Clipboard OSC52",
+                input.has_osc52,
+                ComponentStatus::Unavailable,
+            ),
+            (
+                "MCP Server",
+                input.mcp_reachable,
+                ComponentStatus::Unavailable,
+            ),
+            (
+                "Codex CLI",
+                input.codex_version_match,
+                ComponentStatus::ActionRequired,
+            ),
+            (
+                "GitHub Copilot",
+                input.copilot_permitted,
+                ComponentStatus::ActionRequired,
+            ),
+        ] {
+            expected.insert(
+                name,
+                if available {
+                    ComponentStatus::Healthy
+                } else {
+                    absent_status
+                },
+            );
+        }
+        let report = run_doctor_probe(&input);
+        let rendered = report.render_report();
+        assert_eq!(
+            validate_doctor_report(&report, &rendered, &expected),
+            Ok(()),
+            "mask={mask:05b}"
+        );
+
+        if !input.codex_version_match {
+            let mut corrupted = report.clone();
+            corrupted
+                .probes
+                .iter_mut()
+                .find(|p| p.name == "Codex CLI")
+                .unwrap()
+                .status = ComponentStatus::Healthy;
+            assert_eq!(
+                validate_doctor_report(&corrupted, &corrupted.render_report(), &expected),
+                Err("wrong status: Codex CLI".into())
+            );
+        }
+        // Exercise name uniqueness and exact membership, independently of statuses.
+        let mut duplicate = report.clone();
+        duplicate.probes[1] = duplicate.probes[0].clone();
+        assert_eq!(
+            validate_doctor_report(&duplicate, &rendered, &expected),
+            Err("duplicate probe: Filesystem".into())
+        );
+        let mut unknown = report.clone();
+        unknown.probes[0].name = "Unknown".into();
+        assert_eq!(
+            validate_doctor_report(&unknown, &unknown.render_report(), &expected),
+            Err("unexpected probe: Unknown".into())
+        );
+        let mut missing = report.clone();
+        missing.probes.pop();
+        assert_eq!(
+            validate_doctor_report(&missing, &missing.render_report(), &expected),
+            Err("wrong probe count".into())
+        );
+        // Another row's OK tag cannot satisfy the missing Filesystem status tag.
+        let corrupted_rendering =
+            rendered.replacen("[OK]        Filesystem:", "[ACTION]    Filesystem:", 1);
+        assert_eq!(
+            validate_doctor_report(&report, &corrupted_rendering, &expected),
+            Err("wrong rendered line: Filesystem".into())
+        );
+    }
+}
