@@ -156,3 +156,24 @@ fn reflow_delegates_to_shared_width_with_non_empty_floor() {
     assert_eq!(char_column_width('\u{6F22}'), 2);
     assert_eq!(grapheme_column_width("\u{6F22}"), 2);
 }
+
+// mutant: carve U+303F out of the CJK range in width.rs::is_cjk, so it measures 1 column in reflow and in the frame width.
+// traceability: untraced - width-one1 (#1322) P3 WID-P3-01 pins U+303F (ideographic half fill space) at 2 columns.
+#[test]
+fn ideographic_half_fill_space_u303f_is_two_columns_in_reflow_and_frame_width() {
+    let half_fill = '\u{303F}';
+    // The shared classification: U+303F sits inside the CJK Symbols block range of `is_cjk`.
+    assert_eq!(char_width(half_fill), 2);
+    assert_eq!(grapheme_width("\u{303F}"), 2);
+    // Reflow measures through the same table; the frame width sums `grapheme_width` over graphemes
+    // (pinned in editxr-core width_agreement_tests), so both see 2 columns.
+    assert_eq!(char_column_width(half_fill), 2);
+    assert_eq!(grapheme_column_width("\u{303F}"), 2);
+    // Its neighbours in the block keep their own widths: U+303E and U+3040 are wide as well.
+    assert_eq!(char_width('\u{303E}'), 2);
+    assert_eq!(char_width('\u{3040}'), 2);
+    // In a line the half fill space adds 2 columns on top of its ASCII neighbours.
+    let line = "a\u{303F}b";
+    let total: usize = line.chars().map(char_column_width).sum();
+    assert_eq!(total, 4);
+}
