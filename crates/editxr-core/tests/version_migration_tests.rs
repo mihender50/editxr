@@ -114,3 +114,239 @@ fn version_migration_failed_preconditions_preserves_canonical_state() {
     assert_eq!(state.document.revision(), initial_rev);
     assert_eq!(state.document.rope().to_bytes(), initial_bytes);
 }
+
+enum ExpectedRecoveryCompat {
+    Migratable {
+        from: SchemaVersion,
+        to: SchemaVersion,
+    },
+    Current,
+    Incompatible {
+        version: SchemaVersion,
+        current: SchemaVersion,
+    },
+}
+
+fn validate_recovery_compat(
+    actual: &CompatibilityStatus,
+    expected: &ExpectedRecoveryCompat,
+) -> Result<(), String> {
+    match (actual, expected) {
+        (
+            CompatibilityStatus::Migratable { from, to },
+            ExpectedRecoveryCompat::Migratable {
+                from: want_from,
+                to: want_to,
+            },
+        ) => {
+            if from != want_from || to != want_to {
+                return Err(format!(
+                    "migratable bounds mismatch: got {from}->{to}, want {want_from}->{want_to}"
+                ));
+            }
+            Ok(())
+        }
+        (CompatibilityStatus::Current, ExpectedRecoveryCompat::Current) => Ok(()),
+        (
+            CompatibilityStatus::Incompatible { version, reason },
+            ExpectedRecoveryCompat::Incompatible {
+                version: want_version,
+                current,
+            },
+        ) => {
+            if version != want_version {
+                return Err(format!(
+                    "incompatible version mismatch: got {version}, want {want_version}"
+                ));
+            }
+            if reason.trim().is_empty() {
+                return Err("incompatible reason must be non-empty".into());
+            }
+            let lower = reason.to_ascii_lowercase();
+            if !lower.contains("recovery")
+                || !reason.contains(&want_version.to_string())
+                || !reason.contains(&current.to_string())
+            {
+                return Err(format!(
+                    "incompatible reason is not recovery-specific for {want_version} vs {current}: {reason:?}"
+                ));
+            }
+            Ok(())
+        }
+        (got, _) => Err(format!("unexpected compatibility variant: {got:?}")),
+    }
+}
+
+fn assert_corrupted_recovery_results_rejected(
+    current: SchemaVersion,
+    older_minor: SchemaVersion,
+    newer_minor: SchemaVersion,
+) {
+    let want_incompatible = ExpectedRecoveryCompat::Incompatible {
+        version: newer_minor,
+        current,
+    };
+
+    let misclassified_migratable = CompatibilityStatus::Migratable {
+        from: newer_minor,
+        to: current,
+    };
+    assert!(
+        validate_recovery_compat(&misclassified_migratable, &want_incompatible).is_err(),
+        "validator must reject 1.1 misclassified as Migratable"
+    );
+
+    let wrong_rejected_version = CompatibilityStatus::Incompatible {
+        version: current,
+        reason: format!(
+            "recovery journal version {newer_minor} exceeds supported version {current}"
+        ),
+    };
+    assert!(
+        validate_recovery_compat(&wrong_rejected_version, &want_incompatible).is_err(),
+        "validator must reject Incompatible carrying the wrong supplied version"
+    );
+
+    let non_recovery_reason = CompatibilityStatus::Incompatible {
+        version: newer_minor,
+        reason: format!(
+            "config schema version {newer_minor} is newer than supported version {current}"
+        ),
+    };
+    assert!(
+        validate_recovery_compat(&non_recovery_reason, &want_incompatible).is_err(),
+        "validator must reject Incompatible without a recovery-specific reason"
+    );
+
+    let empty_reason = CompatibilityStatus::Incompatible {
+        version: newer_minor,
+        reason: String::new(),
+    };
+    assert!(
+        validate_recovery_compat(&empty_reason, &want_incompatible).is_err(),
+        "validator must reject Incompatible with an empty reason"
+    );
+
+    let wrong_migratable_from = CompatibilityStatus::Migratable {
+        from: SchemaVersion::new(0, 0),
+        to: current,
+    };
+    assert!(
+        validate_recovery_compat(
+            &wrong_migratable_from,
+            &ExpectedRecoveryCompat::Migratable {
+                from: older_minor,
+                to: current,
+            },
+        )
+        .is_err(),
+        "validator must reject Migratable with mismatched from version"
+    );
+
+    let current_as_migratable = CompatibilityStatus::Migratable {
+        from: current,
+        to: current,
+    };
+    assert!(
+        validate_recovery_compat(&current_as_migratable, &ExpectedRecoveryCompat::Current).is_err(),
+        "validator must reject Current misclassified as Migratable"
+    );
+}
+
+// traceability: untraced - #1350 CB-RECOVERY-VERSION-01 witness recovery schema compatibility boundaries for MigrationCoordinator::check_recovery_version.
+// mutant: classify future recovery schema version 1.1 as Migratable instead of Incompatible (rejected by validate_recovery_compat).
+#[test]
+fn cb_recovery_version_compatibility_boundaries() {
+    let coordinator = MigrationCoordinator::new();
+    let current = CURRENT_RECOVERY_SCHEMA_VERSION;
+
+    let zero = SchemaVersion::new(0, 0);
+    let older_minor = if let Some(prev_minor) = current.minor.checked_sub(1) {
+        SchemaVersion::new(current.major, prev_minor)
+    } else {
+        let prev_major = current
+            .major
+            .checked_sub(1)
+            .expect("current major version must have a predecessor");
+        SchemaVersion::new(prev_major, 9)
+    };
+    let newer_minor = SchemaVersion::new(
+        current.major,
+        current
+            .minor
+            .checked_add(1)
+            .expect("current minor + 1 must not overflow"),
+    );
+    let newer_major = SchemaVersion::new(
+        current
+            .major
+            .checked_add(1)
+            .expect("current major + 1 must not overflow"),
+        0,
+    );
+    let max_version = SchemaVersion::new(u32::MAX, u32::MAX);
+
+    let older_cases = [zero, older_minor];
+    for older in older_cases {
+        let actual = coordinator.check_recovery_version(older);
+        assert_eq!(
+            validate_recovery_compat(
+                &actual,
+                &ExpectedRecoveryCompat::Migratable {
+                    from: older,
+                    to: current,
+                },
+            ),
+            Ok(()),
+            "older version {older} must be Migratable to {current}"
+        );
+    }
+
+    let current_status = coordinator.check_recovery_version(current);
+    assert_eq!(
+        validate_recovery_compat(&current_status, &ExpectedRecoveryCompat::Current),
+        Ok(()),
+        "current version {current} must classify as Current"
+    );
+
+    let future_cases = [newer_minor, newer_major, max_version];
+    for _round in 0..2 {
+        for future in future_cases {
+            let actual = coordinator.check_recovery_version(future);
+            assert_eq!(
+                validate_recovery_compat(
+                    &actual,
+                    &ExpectedRecoveryCompat::Incompatible {
+                        version: future,
+                        current,
+                    },
+                ),
+                Ok(()),
+                "future version {future} must classify as Incompatible"
+            );
+        }
+    }
+
+    // Repeated rejected calls must not alter subsequent current or older classifications.
+    assert_eq!(
+        validate_recovery_compat(
+            &coordinator.check_recovery_version(current),
+            &ExpectedRecoveryCompat::Current,
+        ),
+        Ok(())
+    );
+    for older in older_cases {
+        assert_eq!(
+            validate_recovery_compat(
+                &coordinator.check_recovery_version(older),
+                &ExpectedRecoveryCompat::Migratable {
+                    from: older,
+                    to: current,
+                },
+            ),
+            Ok(())
+        );
+    }
+
+    assert_corrupted_recovery_results_rejected(current, older_minor, newer_minor);
+}
