@@ -363,6 +363,22 @@ fn complete_save_marks_the_snapshot_revision_not_the_current_one() {
     );
 }
 
+fn historical_encoding_save_matches(
+    disk: &[u8],
+    doc: &DocumentState,
+    expected: &[u8],
+    live_before: &[u8],
+    history_before: &editxr_document::History,
+) -> bool {
+    disk == expected
+        && doc.saved_revision() == BufferRevision::from_u64(1)
+        && doc.revision() == BufferRevision::from_u64(2)
+        && !doc.is_clean()
+        && doc.rope().to_bytes() == live_before
+        && doc.history() == history_before
+}
+
+// traceability: F-002-STA-01 - historical snapshot bytes preserve BOM/CRLF/Unicode and newer live state.
 #[test]
 fn a_snapshot_taken_before_an_edit_still_writes_the_snapshot_bytes() {
     // The converse of the test above, aimed at the rope rather than the
@@ -379,6 +395,60 @@ fn a_snapshot_taken_before_an_edit_still_writes_the_snapshot_bytes() {
 
     assert_eq!(bytes_at(&p), b"body\n".to_vec());
     assert_eq!(doc.saved_revision(), BufferRevision::INITIAL);
+
+    // A separate synchronous case captures an edited encoding-rich snapshot.
+    let dir = ScratchDir::new("snapshot-encoding");
+    let p = dir.write(
+        "unicode.md",
+        "\u{feff}一段 café\r\n第二行 🦀\r\n".as_bytes(),
+    );
+    let (mut session, mut doc) = Session::open(&p).expect("open BOM/CRLF fixture");
+    insert_at_start(&mut doc, "初 ");
+    let expected = "\u{feff}初 一段 café\r\n第二行 🦀\r\n".as_bytes().to_vec();
+    let snapshot = SaveSnapshot::new(doc.rope().clone(), doc.revision());
+    assert_eq!(snapshot.revision(), BufferRevision::from_u64(1));
+    assert_eq!(snapshot.rope().to_bytes(), expected);
+
+    insert_at_start(&mut doc, "後 🌙 ");
+    let live_before = doc.rope().to_bytes();
+    let history_before = doc.history().clone();
+    assert_eq!(doc.revision(), BufferRevision::from_u64(2));
+    assert_ne!(snapshot.rope().to_bytes(), live_before);
+    assert_ne!(expected, live_before);
+
+    session
+        .complete_save(&snapshot)
+        .expect("save historical BOM/CRLF snapshot");
+    doc.mark_saved(snapshot.revision())
+        .expect("mark captured revision saved");
+    let disk = bytes_at(&p);
+    assert!(
+        historical_encoding_save_matches(&disk, &doc, &expected, &live_before, &history_before),
+        "historical encoding oracle rejected disk bytes/state: {disk:?}, {doc:?}"
+    );
+
+    // Oracle controls corrupt captured results, never production or the file.
+    let without_bom = disk[3..].to_vec();
+    let normalized = String::from_utf8(disk.clone())
+        .expect("UTF-8 disk bytes")
+        .replace("\r\n", "\n")
+        .into_bytes();
+    for (fault, corrupted) in [
+        ("missing BOM", without_bom),
+        ("LF-normalized lines", normalized),
+        ("later-edit bytes", live_before.clone()),
+    ] {
+        assert!(
+            !historical_encoding_save_matches(
+                &corrupted,
+                &doc,
+                &expected,
+                &live_before,
+                &history_before
+            ),
+            "historical encoding oracle accepted {fault}"
+        );
+    }
 }
 
 // traceability: untraced - asserts how an error string READS; no F- clause governs message wording, and parking it against one would widen the claim past the artifact
