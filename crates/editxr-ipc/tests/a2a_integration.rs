@@ -21,7 +21,10 @@
 use std::sync::{Arc, RwLock};
 
 use editxr_document::{Affinity, AnchorId, AnchorRef, BufferRevision, EditOp};
-use editxr_ipc::a2a::{A2aArtifact, A2aBoundaryManager, A2aTaskStatus, MAX_A2A_ARTIFACT_BYTES};
+use editxr_ipc::a2a::{
+    A2aArtifact, A2aBoundaryManager, A2aTask, A2aTaskStatus, AgentTaskBinding,
+    MAX_A2A_ARTIFACT_BYTES,
+};
 use editxr_ipc::json::JsonValue;
 use editxr_ipc::protocol::ApplicationErrorCode;
 use editxr_ipc::server::McpServer;
@@ -413,6 +416,27 @@ fn a2a_user_visible_state_consistent_with_revision_and_workspace() {
     assert_eq!(info_after.workspace_id, "ws-consistent");
 }
 
+fn validate_task_records(
+    tasks: &std::collections::HashMap<String, A2aTask>,
+    bindings: &std::collections::HashMap<String, AgentTaskBinding>,
+    expected: &[(A2aTask, AgentTaskBinding); 2],
+) -> Result<(), &'static str> {
+    if tasks.len() != 2 || bindings.len() != 2 {
+        return Err("wrong record count");
+    }
+    for (task, binding) in expected {
+        if tasks.get(&task.task_id) != Some(task) {
+            return Err("task record mismatch");
+        }
+        if bindings.get(&task.task_id) != Some(binding) {
+            return Err("binding record mismatch");
+        }
+    }
+    Ok(())
+}
+
+// traceability: F-022-EVT-01 - complete independent task/binding records survive two workspace delegations without document mutation.
+// mutant: captured task B reuses task A's sender, workspace or artifacts; the full-record oracle rejects each corruption.
 #[test]
 fn a2a_task_bound_to_workspace_and_agent_identity() {
     // F-022-EVT-01
@@ -438,6 +462,144 @@ fn a2a_task_bound_to_workspace_and_agent_identity() {
     assert_eq!(binding.workspace, "ws-bound");
     assert_eq!(binding.orchestration_task, "orch-task-bind-99");
     assert_eq!(binding.a2a_task, Some("task-bind-99".into()));
+
+    // A fresh manager keeps the original single-task binding witness above intact.
+    let service_a = Arc::new(RwLock::new(create_sample_service(
+        "records-workspace-a",
+        "# Source A\n\nCafé A.\n",
+    )));
+    let service_b = Arc::new(RwLock::new(create_sample_service(
+        "records-workspace-b",
+        "# Source B\n\n文書 B.\n",
+    )));
+    let before_a = service_a.read().unwrap().document_source().unwrap();
+    let before_b = service_b.read().unwrap().document_source().unwrap();
+    let mut manager = A2aBoundaryManager::new(Arc::clone(&service_a));
+    manager.register_worktree("records-workspace-b", Arc::clone(&service_b));
+    manager.authorize_agent("records-sender-a", "records-credential-a");
+    manager.authorize_agent("records-sender-b", "records-credential-b");
+
+    // Expected records are built from literal fixtures, never from returned records.
+    let expected = [
+        (
+            A2aTask {
+                task_id: "records-task-a".into(),
+                sender_id: "records-sender-a".into(),
+                skill_id: "review_markdown_document".into(),
+                workspace: "records-workspace-a".into(),
+                status: A2aTaskStatus::Running,
+                artifacts: vec![
+                    A2aArtifact {
+                        name: "résumé-a.bin".into(),
+                        data: vec![0, 255, 128, 65],
+                    },
+                    A2aArtifact {
+                        name: "補足-a.bin".into(),
+                        data: vec![1, 0, 254],
+                    },
+                ],
+            },
+            AgentTaskBinding {
+                orchestration_task: "orch-records-task-a".into(),
+                a2a_task: Some("records-task-a".into()),
+                vendor_session: None,
+                workspace: "records-workspace-a".into(),
+                related_blocks: Vec::new(),
+            },
+        ),
+        (
+            A2aTask {
+                task_id: "records-task-b".into(),
+                sender_id: "records-sender-b".into(),
+                skill_id: "navigate_document".into(),
+                workspace: "records-workspace-b".into(),
+                status: A2aTaskStatus::Running,
+                artifacts: vec![
+                    A2aArtifact {
+                        name: "文書-b.bin".into(),
+                        data: vec![255, 0, 129, 66],
+                    },
+                    A2aArtifact {
+                        name: "annexe-é-b.bin".into(),
+                        data: vec![2, 253, 0],
+                    },
+                ],
+            },
+            AgentTaskBinding {
+                orchestration_task: "orch-records-task-b".into(),
+                a2a_task: Some("records-task-b".into()),
+                vendor_session: None,
+                workspace: "records-workspace-b".into(),
+                related_blocks: Vec::new(),
+            },
+        ),
+    ];
+    let first = manager
+        .delegate_task(
+            "records-sender-a",
+            Some("records-credential-a"),
+            "records-task-a",
+            "review_markdown_document",
+            "records-workspace-a",
+            expected[0].0.artifacts.clone(),
+        )
+        .unwrap()
+        .clone();
+    let first_binding = manager.bindings.get("records-task-a").unwrap().clone();
+    assert_eq!(first, expected[0].0);
+    assert_eq!(first_binding, expected[0].1);
+    let second = manager
+        .delegate_task(
+            "records-sender-b",
+            Some("records-credential-b"),
+            "records-task-b",
+            "navigate_document",
+            "records-workspace-b",
+            expected[1].0.artifacts.clone(),
+        )
+        .unwrap();
+    assert_eq!(second, &expected[1].0);
+    assert_eq!(manager.tasks.get("records-task-a"), Some(&first));
+    assert_eq!(manager.bindings.get("records-task-a"), Some(&first_binding));
+
+    let tasks = manager.tasks.clone();
+    let bindings = manager.bindings.clone();
+    assert_eq!(validate_task_records(&tasks, &bindings, &expected), Ok(()));
+    assert_eq!(
+        service_a.read().unwrap().document_source().unwrap(),
+        before_a
+    );
+    assert_eq!(
+        service_b.read().unwrap().document_source().unwrap(),
+        before_b
+    );
+
+    // Oracle controls corrupt captured results only, keeping IDs and map lengths intact.
+    for fault in ["sender", "workspace", "artifacts"] {
+        let mut corrupted = tasks.clone();
+        let task_b = corrupted.get_mut("records-task-b").unwrap();
+        match fault {
+            "sender" => task_b.sender_id.clone_from(&expected[0].0.sender_id),
+            "workspace" => task_b.workspace.clone_from(&expected[0].0.workspace),
+            "artifacts" => task_b.artifacts.clone_from(&expected[0].0.artifacts),
+            _ => unreachable!(),
+        }
+        assert_eq!(
+            validate_task_records(&corrupted, &bindings, &expected),
+            Err("task record mismatch"),
+            "{fault}"
+        );
+    }
+    let mut corrupted_bindings = bindings.clone();
+    corrupted_bindings
+        .get_mut("records-task-b")
+        .unwrap()
+        .workspace
+        .clone_from(&expected[0].1.workspace);
+    assert_eq!(
+        validate_task_records(&tasks, &corrupted_bindings, &expected),
+        Err("binding record mismatch")
+    );
 }
 
 #[test]
