@@ -35,7 +35,7 @@ use editxr_document::{Affinity, AnchorId, AnchorRef, BufferRevision, EditOp};
 use editxr_ipc::capability::AgentRole;
 use editxr_ipc::claude::{
     ClaudeCodeAdapter, ClaudeDoctor, ClaudeMcpProfile, ClaudeOperation, ClaudePermissionProfile,
-    ClaudeProgressReport, ClaudeSessionMetadata,
+    ClaudeProgressReport, ClaudeSessionMetadata, NormalizedTaskResult,
 };
 use editxr_ipc::json::JsonValue;
 use editxr_ipc::protocol::ApplicationErrorCode;
@@ -310,6 +310,7 @@ fn claude_mcp_policy_applied() {
     assert_eq!(err_code, ApplicationErrorCode::CapabilityDenied.code());
 }
 
+// traceability: F-020-EVT-02 - exit success and JSON degradation are independent; exact ordered history retains session metadata.
 #[test]
 fn claude_headless_task_normalization() {
     // F-020-EVT-02: Normalizes completion result for headless tasks
@@ -334,6 +335,117 @@ fn claude_headless_task_normalization() {
     assert_eq!(res.exit_code, Some(1));
     assert!(res.is_degraded);
     assert!(res.raw_output.contains("syntax error"));
+
+    // An independent adapter keeps the original failed/unstructured witness intact.
+    // The executable path is inert constructor metadata; no provider is launched.
+    let mut matrix_adapter = ClaudeCodeAdapter::new(
+        PathBuf::from("unused-matrix-provider"),
+        "ws-matrix",
+        ClaudeMcpProfile::default_editxr("matrix-workspace"),
+        ClaudePermissionProfile::default(),
+        Arc::new(RwLock::new(create_sample_service())),
+    );
+    let session = ClaudeSessionMetadata {
+        session_id: "session-matrix-雪".to_string(),
+        resumable: true,
+        cwd: PathBuf::from("matrix-workspace"),
+    };
+    matrix_adapter.attach_session(session.clone());
+    let expected_json = JsonValue::Object(vec![
+        ("summary".to_string(), JsonValue::String("完了".to_string())),
+        ("checked".to_string(), JsonValue::Bool(true)),
+    ]);
+    let validate_result_and_history =
+        |actual: &NormalizedTaskResult,
+         expected: &NormalizedTaskResult,
+         history: &[NormalizedTaskResult],
+         expected_history: &[NormalizedTaskResult]| {
+            assert_eq!(
+                actual, expected,
+                "matrix result must match independent expectation"
+            );
+            assert_eq!(
+                history.len(),
+                expected_history.len(),
+                "one history entry per call"
+            );
+            assert_eq!(
+                history, expected_history,
+                "complete ordered history must be retained"
+            );
+        };
+    let mut expected_history = Vec::new();
+    assert!(matrix_adapter.task_history.is_empty());
+    for (exit_index, exit_code) in [Some(0), Some(7), None].into_iter().enumerate() {
+        for (json_index, structured_json) in [
+            None,
+            Some(r#"{"summary":"完了","checked":true}"#),
+            Some(r#"{"summary":broken}"#),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let task_id = format!("matrix-{exit_index}-{json_index}");
+            let raw_output = format!("結果 雪 🦀 {task_id} — raw only");
+            let expected = NormalizedTaskResult {
+                task_id: task_id.clone(),
+                success: exit_code == Some(0),
+                exit_code,
+                raw_output: raw_output.clone(),
+                structured_data: (json_index == 1).then(|| expected_json.clone()),
+                vendor_session: Some(session.clone()),
+                is_degraded: json_index != 1,
+            };
+            let previous_len = matrix_adapter.task_history.len();
+            let captured = matrix_adapter.normalize_task_completion(
+                task_id,
+                exit_code,
+                raw_output,
+                structured_json,
+            );
+            let captured_history = matrix_adapter.task_history.clone();
+            expected_history.push(expected.clone());
+            assert_eq!(captured_history.len(), previous_len + 1);
+            validate_result_and_history(&captured, &expected, &captured_history, &expected_history);
+
+            // Test-local oracle controls, not production-defect RED claims.
+            if (exit_code == Some(0) && json_index == 2)
+                || (exit_code == Some(7) && json_index == 1)
+            {
+                let mut corrupted = captured.clone();
+                corrupted.success = !expected.success;
+                assert!(std::panic::catch_unwind(|| validate_result_and_history(
+                    &corrupted,
+                    &expected,
+                    &captured_history,
+                    &expected_history
+                ))
+                .is_err());
+            }
+            let mut missing_session = captured.clone();
+            missing_session.vendor_session = None;
+            assert!(std::panic::catch_unwind(|| validate_result_and_history(
+                &missing_session,
+                &expected,
+                &captured_history,
+                &expected_history
+            ))
+            .is_err());
+            if captured_history.len() > 1 {
+                let mut stale_history = captured_history.clone();
+                stale_history[0] = captured.clone();
+                assert!(std::panic::catch_unwind(|| validate_result_and_history(
+                    &captured,
+                    &expected,
+                    &stale_history,
+                    &expected_history
+                ))
+                .is_err());
+            }
+        }
+    }
+    assert_eq!(matrix_adapter.task_history.len(), 9);
+    assert_eq!(matrix_adapter.task_history, expected_history);
 }
 
 #[test]
