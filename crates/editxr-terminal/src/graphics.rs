@@ -411,4 +411,259 @@ mod tests {
         assert!(find_subslice(place_content, b"q=2").is_some());
         assert!(find_subslice(place_content, b"q=1").is_none());
     }
+
+    fn expected_zero_base64(a_count: usize, padding: &[u8]) -> Vec<u8> {
+        let mut expected = vec![b'A'; a_count];
+        expected.extend_from_slice(padding);
+        expected
+    }
+
+    fn verify_chunk_boundary_stream(
+        bytes: &[u8],
+        image_id: u32,
+        placement_id: u32,
+        cols: u16,
+        rows: u16,
+        expected_chunk_lens: &[usize],
+        expected_payload: &[u8],
+    ) -> Result<(), String> {
+        let commands = split_commands(bytes);
+        if commands.is_empty() {
+            return Err("empty command stream".into());
+        }
+        let reconstructed_len: usize = commands
+            .iter()
+            .map(|(keys, payload)| 3 + keys.len() + 1 + payload.len() + 2)
+            .sum();
+        if reconstructed_len != bytes.len() {
+            return Err(format!(
+                "stream framing mismatch: parsed {reconstructed_len} bytes of {}",
+                bytes.len()
+            ));
+        }
+        if commands.len() != expected_chunk_lens.len() {
+            return Err(format!(
+                "chunk count mismatch: got {}, want {}",
+                commands.len(),
+                expected_chunk_lens.len()
+            ));
+        }
+
+        let last = commands.len() - 1;
+        let first_m = u8::from(last > 0);
+        let expected_first_keys = format!(
+            "a=T,f=100,i={image_id},p={placement_id},c={cols},r={rows},C=1,q=2,m={first_m}"
+        );
+        if commands[0].0 != expected_first_keys.as_bytes() {
+            return Err(format!(
+                "first command keys mismatch: got {:?}, want {:?}",
+                String::from_utf8_lossy(commands[0].0),
+                expected_first_keys
+            ));
+        }
+
+        let mut terminal_count = 0usize;
+        let mut combined = Vec::with_capacity(expected_payload.len());
+        for (idx, &(keys, payload)) in commands.iter().enumerate() {
+            let is_last = idx == last;
+            if idx > 0 {
+                let want_keys: &[u8] = if is_last { b"m=0" } else { b"m=1" };
+                if keys != want_keys {
+                    return Err(format!(
+                        "chunk {idx} keys mismatch: got {:?}, want {:?}",
+                        String::from_utf8_lossy(keys),
+                        String::from_utf8_lossy(want_keys)
+                    ));
+                }
+            }
+            if keys == b"m=0" || keys.ends_with(b",m=0") {
+                terminal_count += 1;
+            }
+            if payload.is_empty() {
+                return Err(format!("chunk {idx} has empty payload"));
+            }
+            if payload.len() > MAX_CHUNK || payload.len() % 4 != 0 {
+                return Err(format!(
+                    "chunk {idx} invalid payload length {}",
+                    payload.len()
+                ));
+            }
+            if payload.len() != expected_chunk_lens[idx] {
+                return Err(format!(
+                    "chunk {idx} length mismatch: got {}, want {}",
+                    payload.len(),
+                    expected_chunk_lens[idx]
+                ));
+            }
+            combined.extend_from_slice(payload);
+        }
+
+        if terminal_count != 1 {
+            return Err(format!(
+                "expected exactly one terminal m=0 command, found {terminal_count}"
+            ));
+        }
+        if combined != expected_payload {
+            return Err(format!(
+                "concatenated payload mismatch: got {} bytes, want {} bytes",
+                combined.len(),
+                expected_payload.len()
+            ));
+        }
+        Ok(())
+    }
+
+    fn assert_corrupted_streams_rejected(image_id: u32, placement_id: u32, cols: u16, rows: u16) {
+        let valid_6145 = transmit_png(image_id, placement_id, cols, rows, &vec![0u8; 6145]);
+        let expected_6145 = expected_zero_base64(8194, b"==");
+        let last_cmd_start = valid_6145
+            .windows(3)
+            .rposition(|w| w == [ESC, b'_', b'G'])
+            .expect("6145 stream has a final command");
+        let dropped_final = &valid_6145[..last_cmd_start];
+        assert!(
+            verify_chunk_boundary_stream(
+                dropped_final,
+                image_id,
+                placement_id,
+                cols,
+                rows,
+                &[4096, 4096, 4],
+                &expected_6145,
+            )
+            .is_err(),
+            "oracle must reject a stream with its final chunk dropped"
+        );
+        assert!(
+            verify_chunk_boundary_stream(
+                dropped_final,
+                image_id,
+                placement_id,
+                cols,
+                rows,
+                &[4096, 4096],
+                &expected_6145,
+            )
+            .is_err(),
+            "oracle must reject a truncated stream even with shortened expected chunk count"
+        );
+
+        let valid_6144 = transmit_png(image_id, placement_id, cols, rows, &vec![0u8; 6144]);
+        let expected_6144 = expected_zero_base64(8192, b"");
+        let mut non_terminal_final = valid_6144;
+        let m0_pos =
+            find_subslice(&non_terminal_final, b"m=0;").expect("6144 stream has terminal m=0;");
+        non_terminal_final[m0_pos + 2] = b'1';
+        assert!(
+            verify_chunk_boundary_stream(
+                &non_terminal_final,
+                image_id,
+                placement_id,
+                cols,
+                rows,
+                &[4096, 4096],
+                &expected_6144,
+            )
+            .is_err(),
+            "oracle must reject m=1 on the final chunk"
+        );
+
+        let mut trailing_empty = transmit_png(image_id, placement_id, cols, rows, &vec![0u8; 3072]);
+        let expected_3072 = expected_zero_base64(4096, b"");
+        let m0_3072 =
+            find_subslice(&trailing_empty, b",m=0;").expect("3072 stream has single-command m=0;");
+        trailing_empty[m0_3072 + 3] = b'1';
+        trailing_empty.extend_from_slice(b"\x1b_Gm=0;\x1b\\");
+        assert!(
+            verify_chunk_boundary_stream(
+                &trailing_empty,
+                image_id,
+                placement_id,
+                cols,
+                rows,
+                &[4096, 0],
+                &expected_3072,
+            )
+            .is_err(),
+            "oracle must reject an empty trailing m=0 command"
+        );
+
+        let mut bad_padding = transmit_png(image_id, placement_id, cols, rows, &vec![0u8; 3071]);
+        let expected_3071 = expected_zero_base64(4095, b"=");
+        let pad_pos = bad_padding
+            .iter()
+            .rposition(|&b| b == b'=')
+            .expect("3071 stream has = padding");
+        bad_padding[pad_pos] = b'A';
+        assert!(
+            verify_chunk_boundary_stream(
+                &bad_padding,
+                image_id,
+                placement_id,
+                cols,
+                rows,
+                &[4096],
+                &expected_3071,
+            )
+            .is_err(),
+            "oracle must reject corrupted Base64 padding"
+        );
+    }
+
+    // traceability: untraced - #1350 CX-GRAPHICS-CHUNK-01 pin Kitty transmit_png Base64 chunk boundaries (3071, 3072, 3073, 6144, 6145) and terminal m=0 framing.
+    // mutant: drop the final chunk or keep m=1 on the final chunk of a serialized transfer (rejected by verify_chunk_boundary_stream).
+    #[test]
+    fn cx_graphics_chunk_boundary_matrix() {
+        let (image_id, placement_id, cols, rows) = (17, 3, 80, 24);
+
+        // Exact-multiple Base64 cases (no padding, no empty trailing m=0 command).
+        let exact_multiples: [(usize, usize, &[usize]); 2] =
+            [(3072, 4096, &[4096]), (6144, 8192, &[4096, 4096])];
+        for (input_len, a_count, chunk_lens) in exact_multiples {
+            let png = vec![0u8; input_len];
+            let stream = transmit_png(image_id, placement_id, cols, rows, &png);
+            let expected = expected_zero_base64(a_count, b"");
+            assert_eq!(
+                verify_chunk_boundary_stream(
+                    &stream,
+                    image_id,
+                    placement_id,
+                    cols,
+                    rows,
+                    chunk_lens,
+                    &expected,
+                ),
+                Ok(()),
+                "exact-multiple case len={input_len}"
+            );
+        }
+
+        // Padded boundary and padded-overflow cases.
+        let padded_cases: [(usize, usize, &[u8], &[usize]); 3] = [
+            (3071, 4095, b"=", &[4096]),
+            (3073, 4098, b"==", &[4096, 4]),
+            (6145, 8194, b"==", &[4096, 4096, 4]),
+        ];
+        for (input_len, a_count, padding, chunk_lens) in padded_cases {
+            let png = vec![0u8; input_len];
+            let stream = transmit_png(image_id, placement_id, cols, rows, &png);
+            let expected = expected_zero_base64(a_count, padding);
+            assert_eq!(
+                verify_chunk_boundary_stream(
+                    &stream,
+                    image_id,
+                    placement_id,
+                    cols,
+                    rows,
+                    chunk_lens,
+                    &expected,
+                ),
+                Ok(()),
+                "padded boundary case len={input_len}"
+            );
+        }
+
+        // Explicit negative controls through the same oracle on test-local corrupted streams.
+        assert_corrupted_streams_rejected(image_id, placement_id, cols, rows);
+    }
 }
