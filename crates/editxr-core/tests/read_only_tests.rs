@@ -6,8 +6,9 @@ use editxr_core::state::{
     CoreOutcome, DiskIdentity, DocumentKey, EditorState, PathKey, SourceTarget,
 };
 use editxr_document::{
-    Anchor, AnchorId, AnchorRef, ClientId, DocumentRope, DocumentState, EditOp, LogicalPosition,
-    MutationOrigin, Transaction, TransactionId, TransactionMetadata,
+    Anchor, AnchorId, AnchorRef, AnchorTable, BufferRevision, ClientId, DocumentRope,
+    DocumentState, EditOp, History, HistoryOutcome, LogicalPosition, MutationOrigin, Transaction,
+    TransactionId, TransactionMetadata,
 };
 use std::path::PathBuf;
 
@@ -83,6 +84,189 @@ fn read_only_preserves_canonical_source_and_revision() {
     assert!(state.document.is_clean());
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PreservedStateSnapshot {
+    bytes: Vec<u8>,
+    revision: BufferRevision,
+    saved_revision: BufferRevision,
+    history: History,
+    anchors: AnchorTable,
+    document_key: Option<DocumentKey>,
+    path_key: Option<PathKey>,
+}
+
+impl PreservedStateSnapshot {
+    fn capture(state: &EditorState) -> Self {
+        Self {
+            bytes: state.document.rope().to_bytes(),
+            revision: state.document.revision(),
+            saved_revision: state.document.saved_revision(),
+            history: state.document.history().clone(),
+            anchors: state.anchors.clone(),
+            document_key: state.document_key,
+            path_key: state.path_key.clone(),
+        }
+    }
+}
+
+fn verify_preserved_snapshot(
+    actual: &PreservedStateSnapshot,
+    expected: &PreservedStateSnapshot,
+) -> Result<(), String> {
+    if actual.bytes != expected.bytes {
+        return Err("canonical bytes changed across read-only denial".into());
+    }
+    if actual.revision != expected.revision {
+        return Err("revision changed across read-only denial".into());
+    }
+    if actual.saved_revision != expected.saved_revision {
+        return Err("saved revision changed across read-only denial".into());
+    }
+    if actual.anchors != expected.anchors {
+        return Err("anchors changed across read-only denial".into());
+    }
+    if actual.document_key != expected.document_key || actual.path_key != expected.path_key {
+        return Err("document or path identity changed across read-only denial".into());
+    }
+    if actual.history != expected.history
+        || actual.history.applied() != expected.history.applied()
+        || actual.history.redoable() != expected.history.redoable()
+    {
+        return Err(format!(
+            "history changed across read-only denial: applied {} vs {}, redoable {} vs {}",
+            actual.history.applied().len(),
+            expected.history.applied().len(),
+            actual.history.redoable().len(),
+            expected.history.redoable().len(),
+        ));
+    }
+    if actual.history.applied().is_empty() || actual.history.redoable().is_empty() {
+        return Err("expected both applied and redoable history to remain non-empty".into());
+    }
+    Ok(())
+}
+
+fn make_insert_tx(
+    id: &str,
+    base_revision: BufferRevision,
+    origin: MutationOrigin,
+    text: &str,
+) -> Transaction {
+    Transaction {
+        id: TransactionId(id.into()),
+        base_revision,
+        metadata: TransactionMetadata::default(),
+        origin,
+        ops: vec![EditOp::InsertText {
+            at: AnchorRef {
+                anchor_id: AnchorId("root".into()),
+                affinity: editxr_document::Affinity::After,
+            },
+            text: text.into(),
+        }],
+    }
+}
+
+fn assert_read_only_denial_preserves_populated_redo_branch() {
+    let mut state = make_test_state("Alpha", false);
+    let first_tx = make_insert_tx(
+        "tx-seed-1",
+        state.document.revision(),
+        MutationOrigin::HumanInput,
+        " One",
+    );
+    state
+        .document
+        .commit(&first_tx, &mut state.anchors)
+        .expect("first writable commit succeeds");
+    let history_without_redo = state.document.history().clone();
+
+    let second_tx = make_insert_tx(
+        "tx-seed-2",
+        state.document.revision(),
+        MutationOrigin::HumanInput,
+        " Two",
+    );
+    state
+        .document
+        .commit(&second_tx, &mut state.anchors)
+        .expect("second writable commit succeeds");
+    let post_second_commit_bytes = state.document.rope().to_bytes();
+
+    let undo_outcome = state
+        .document
+        .undo(&mut state.anchors)
+        .expect("undo after two commits succeeds");
+    assert!(matches!(undo_outcome, HistoryOutcome::Committed { .. }));
+    assert_eq!(state.document.history().applied().len(), 1);
+    assert_eq!(state.document.history().redoable().len(), 1);
+    assert_ne!(state.document.rope().to_bytes(), post_second_commit_bytes);
+
+    state.selection_revision = state.document.revision();
+    state.read_only = true;
+    let before = PreservedStateSnapshot::capture(&state);
+    let target = SourceTarget {
+        document_key: state.document_key.unwrap(),
+        path_key: state.path_key.clone().unwrap(),
+    };
+    let denied_tx = make_insert_tx(
+        "tx-readonly-agent",
+        before.revision,
+        MutationOrigin::Agent {
+            client_id: ClientId("agent-2".into()),
+        },
+        " Blocked",
+    );
+
+    let effects = reduce(
+        &mut state,
+        AppCommand::SemanticEdit {
+            target: target.clone(),
+            transaction: denied_tx,
+            anchors: Vec::new(),
+        },
+    );
+    assert_eq!(state.last_outcome, Some(CoreOutcome::ReadOnlyDenied));
+    assert!(
+        effects.is_empty(),
+        "denied read-only edit must produce no effects"
+    );
+
+    let after_denied = PreservedStateSnapshot::capture(&state);
+    assert_eq!(
+        verify_preserved_snapshot(&after_denied, &before),
+        Ok(()),
+        "read-only denial must preserve full state including redo history"
+    );
+
+    // Test-local negative control: clearing the redo branch while keeping bytes and
+    // revision identical must be rejected by the same preservation oracle.
+    let mut cleared_redo = before.clone();
+    cleared_redo.history = history_without_redo;
+    assert_eq!(cleared_redo.bytes, before.bytes);
+    assert_eq!(cleared_redo.revision, before.revision);
+    assert!(
+        verify_preserved_snapshot(&cleared_redo, &before).is_err(),
+        "oracle must reject a snapshot whose redo branch was cleared"
+    );
+
+    // Disabling read-only allows SemanticRedo through reduce to replay the preserved entry.
+    state.read_only = false;
+    let expected_redo_rev = before.revision.next();
+    let _redo_effects = reduce(&mut state, AppCommand::SemanticRedo { target });
+    assert_eq!(
+        state.last_outcome,
+        Some(CoreOutcome::Committed(expected_redo_rev))
+    );
+    assert_eq!(state.document.revision(), expected_redo_rev);
+    assert_eq!(state.document.rope().to_bytes(), post_second_commit_bytes);
+    assert_eq!(state.document.history().applied().len(), 2);
+    assert!(state.document.history().redoable().is_empty());
+    assert!(!state.document.history().can_redo());
+}
+
+// traceability: F-042-UNW-01 - Read-only rejection preserves canonical bytes, revision, identity, anchors, and populated undo/redo history so redo succeeds after read-only is disabled.
+// mutant: clear the redo branch on a denied read-only agent edit while keeping bytes and revision unchanged (rejected by verify_preserved_snapshot).
 #[test]
 fn read_only_failed_preconditions_preserves_canonical_state() {
     // F-042-UNW-01: If Read-Only Mode cannot complete its preconditions or
@@ -126,6 +310,8 @@ fn read_only_failed_preconditions_preserves_canonical_state() {
     assert_eq!(state.last_outcome, Some(CoreOutcome::ReadOnlyDenied));
     assert_eq!(state.document.revision(), rev_before);
     assert_eq!(state.document.rope().to_bytes(), bytes_before);
+
+    assert_read_only_denial_preserves_populated_redo_branch();
 }
 
 #[test]
