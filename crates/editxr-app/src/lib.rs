@@ -58,6 +58,8 @@ mod open_sequence;
 mod recovery_worker;
 mod save_worker;
 pub mod session;
+#[cfg(unix)]
+mod terminal_watch;
 /// Bounded `FeedBatch` bridge and live loopback web host integration (F-060, ADR-043).
 pub mod web_bridge;
 

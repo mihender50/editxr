@@ -532,6 +532,12 @@ struct EditorApp {
     /// bounded image reads run there; the event loop only submits jobs and
     /// reduces completions.
     save_worker: crate::save_worker::SaveWorker,
+    /// Unix dead-terminal watchdog (term-eof1, #1323). Declared before
+    /// `recovery_worker` so normal shutdown, early `?` exits, and unwinds
+    /// always stop and join the watcher (releasing its cloned `RecoveryHandle`)
+    /// before `RecoveryWorker::drop` waits for channel closure.
+    #[cfg(unix)]
+    terminal_watch: Option<crate::terminal_watch::TerminalWatch>,
     recovery_worker: RecoveryWorker,
     recovery_record: Option<std::path::PathBuf>,
     recovery_base_checksum: Option<u64>,
@@ -1192,6 +1198,8 @@ impl EditorApp {
                 std::env::var("EDITXR_PASTE_LIMIT").ok().as_deref(),
             ),
             save_worker: crate::save_worker::SaveWorker::spawn(),
+            #[cfg(unix)]
+            terminal_watch: None,
             recovery_worker: RecoveryWorker::spawn(),
             recovery_record,
             recovery_base_checksum,
@@ -3147,6 +3155,25 @@ impl EditorApp {
         // Refresh an already-open report without changing focus or scroll.
         if self.audit_report.is_some() {
             self.audit_report = Some(self.audit_report_text());
+        }
+    }
+
+    /// Starts the Unix dead-terminal watchdog once for an interactive session
+    /// (term-eof1, #1323).
+    #[cfg(unix)]
+    fn start_terminal_watch(&mut self) {
+        if self.terminal_watch.is_none() {
+            self.terminal_watch =
+                crate::terminal_watch::TerminalWatch::start(self.recovery_worker.handle());
+        }
+    }
+
+    /// Stops and joins the Unix dead-terminal watchdog so its cloned
+    /// `RecoveryHandle` is released before `RecoveryWorker::drop`.
+    #[cfg(unix)]
+    fn stop_terminal_watch(&mut self) {
+        if let Some(mut watch) = self.terminal_watch.take() {
+            watch.stop();
         }
     }
 
@@ -11767,6 +11794,8 @@ pub fn run_interactive_with_config_and_trust_and_web(
         renderer,
     };
     let mut app = EditorApp::new_with_config(session, document, options, config);
+    #[cfg(unix)]
+    app.start_terminal_watch();
     app.set_keyboard_enhancement_active(keyboard_enhancement_active);
     app.link_trust = trust;
     if let Some((lsp_servers, lsp_refusals)) = crate::config_loader::take_last_open_lsp_snapshot() {
@@ -12036,6 +12065,8 @@ where
     // EX-IMAGES-S2 -- end
 
     let restore_result = backend.restore();
+    #[cfg(unix)]
+    app.stop_terminal_watch();
     // Joining the worker before the final unlink prevents an older queued
     // checkpoint write from recreating a record after a full-queue fallback.
     drop(app);
