@@ -829,6 +829,83 @@ fn raw_ws_closes_dead_client_that_never_answers_ping() {
     server.shutdown();
 }
 
+/// Reads one unmasked final server text frame (7-bit payload length <= 125 bytes) and returns its payload.
+fn read_server_text_frame(stream: &mut TcpStream) -> Vec<u8> {
+    let mut header = [0u8; 2];
+    stream
+        .read_exact(&mut header)
+        .expect("read text frame header");
+    assert_eq!(
+        header[0], 0x81,
+        "expected final text frame (FIN=1, opcode=0x1)"
+    );
+    assert_eq!(header[1] & 0x80, 0, "server frames must be unmasked");
+    let len = usize::from(header[1] & 0x7F);
+    assert!(
+        len <= 125,
+        "expected 7-bit payload length <= 125, got {len}"
+    );
+    let mut payload = vec![0u8; len];
+    stream
+        .read_exact(&mut payload)
+        .expect("read text frame payload");
+    payload
+}
+
+// traceability: F-060 - F-060-UNW-44 outbound message above max_server_message_bytes closes 1008
+// mutant: remove the `text.len() > self.config.max_server_message_bytes` guard in RawWebSocket::send_text (TRWS-01), or tighten `>` to `>=` so 64-byte exact-cap echo fails (TRWS-02)
+#[test]
+fn raw_ws_outbound_message_above_cap_closes_1008_and_at_or_below_cap_echoes() {
+    let ws_config = WsConfig {
+        max_server_message_bytes: 64,
+        ..WsConfig::default()
+    };
+    let (server, _events) = spawn_echo_ws_server(ws_config);
+    let addr = server.local_addr();
+    let port = addr.port();
+
+    // TRWS-01: 100 bytes and exact limit+1 (65 bytes) exceed the 64-byte outbound cap:
+    // server must close 1008 instead of delivering a data frame.
+    for len in [100usize, 65] {
+        let (mut s, resp) = upgrade_ws_stream(addr, port, "");
+        assert_eq!(resp.status, 101);
+        let text = "b".repeat(len);
+        s.write_all(&build_client_frame(
+            true,
+            0x1,
+            Some([5, 6, 7, 8]),
+            text.as_bytes(),
+        ))
+        .expect("write oversized text frame");
+        assert_eq!(
+            read_server_close_code(&mut s),
+            WS_CLOSE_POLICY_VIOLATION,
+            "outbound {len}-byte text exceeds 64-byte cap and must close 1008"
+        );
+    }
+
+    // TRWS-02: 32 bytes (under cap) and 64 bytes (exact cap) echo intact on fresh connections.
+    for len in [32usize, 64] {
+        let (mut s, resp) = upgrade_ws_stream(addr, port, "");
+        assert_eq!(resp.status, 101);
+        let text = "a".repeat(len);
+        s.write_all(&build_client_frame(
+            true,
+            0x1,
+            Some([1, 2, 3, 4]),
+            text.as_bytes(),
+        ))
+        .expect("write allowed text frame");
+        assert_eq!(
+            read_server_text_frame(&mut s),
+            text.as_bytes(),
+            "outbound {len}-byte text is at or below 64-byte cap and must echo intact"
+        );
+    }
+
+    server.shutdown();
+}
+
 // traceability: F-060 - F-060-UNW-24, F-060-UNW-43, and F-060-UNW-53 live 503 pre-upgrade/upgraded-unauth caps and duplicate Origin/Content-Length 400
 // mutant: omit 503 response when pre-upgrade cap (16) or upgraded-unauth cap (2) is reached
 #[test]
