@@ -24,13 +24,13 @@ use std::sync::{Arc, RwLock};
 use editxr_document::{Affinity, AnchorId, AnchorRef, BufferRevision, EditOp};
 use editxr_ipc::codex::{
     AgentThreadStatus, ApprovalBridge, ApprovalDecision, ApprovalRequest, CodexEvent,
-    CodexHarnessAdapter, CodexProtocolVersion, CodexThreadId, CodexTurnId,
+    CodexHarnessAdapter, CodexProtocolVersion, CodexThreadId, CodexThreadState, CodexTurnId,
     MAX_AUTO_REGISTERED_THREADS, SUPPORTED_CODEX_PROTOCOL_VERSION,
 };
 use editxr_ipc::json::JsonValue;
 use editxr_ipc::protocol::ApplicationErrorCode;
 use editxr_ipc::server::McpServer;
-use editxr_ipc::service::{EditorControlService, InMemoryControlService};
+use editxr_ipc::service::{EditorControlService, EditorInfoResult, InMemoryControlService};
 use editxr_ipc::transport::McpHandler;
 
 fn create_sample_service() -> InMemoryControlService {
@@ -327,6 +327,37 @@ fn codex_user_visible_state_consistent_with_revision_and_workspace() {
     );
 }
 
+#[derive(Debug, PartialEq, Eq)]
+struct CodexRevisionSnapshot {
+    source: (String, u64, String),
+    editor_info: EditorInfoResult,
+    thread: CodexThreadState,
+}
+
+fn codex_revision_snapshot(
+    service: &RwLock<InMemoryControlService>,
+    adapter: &CodexHarnessAdapter<InMemoryControlService>,
+    thread_id: &CodexThreadId,
+) -> CodexRevisionSnapshot {
+    let guard = service.read().unwrap();
+    CodexRevisionSnapshot {
+        source: guard.document_source().unwrap(),
+        editor_info: guard.editor_info().unwrap(),
+        thread: adapter.get_thread(thread_id).unwrap().clone(),
+    }
+}
+
+fn assert_codex_revision_refusal_unchanged(
+    actual: &CodexRevisionSnapshot,
+    expected: &CodexRevisionSnapshot,
+) {
+    assert_eq!(
+        actual, expected,
+        "refusal preserves complete service and thread state"
+    );
+}
+
+// traceability: F-019-EVT-01 - stale/future refusals preserve full service/thread state and allow the next valid commit.
 #[test]
 fn codex_mutation_routed_through_revision_safe_service() {
     // F-019-EVT-01: route mutation through revision-safe service
@@ -352,6 +383,15 @@ fn codex_mutation_routed_through_revision_safe_service() {
         .apply_semantic_mutation(&thread_id, &wt, BufferRevision::INITIAL, vec![op1])
         .unwrap();
 
+    let before_refusals = codex_revision_snapshot(&service, &adapter, &thread_id);
+    assert_eq!(before_refusals.source.1, 1);
+    assert_eq!(before_refusals.editor_info.workspace_id, "ws-test");
+    assert_eq!(before_refusals.editor_info.revision, 1);
+    assert_eq!(
+        before_refusals.thread.related_document_revision,
+        Some(BufferRevision::from_u64(1))
+    );
+
     // Second mutation with stale revision 0 is rejected with 1001 REVISION_CONFLICT
     let op2 = EditOp::InsertText {
         at: AnchorRef {
@@ -368,6 +408,57 @@ fn codex_mutation_routed_through_revision_safe_service() {
         err.code.code(),
         ApplicationErrorCode::RevisionConflict.code()
     );
+    let stale_snapshot = codex_revision_snapshot(&service, &adapter, &thread_id);
+    assert_codex_revision_refusal_unchanged(&stale_snapshot, &before_refusals);
+
+    let future_op = EditOp::InsertText {
+        at: AnchorRef {
+            anchor_id: AnchorId("start".into()),
+            affinity: Affinity::After,
+        },
+        text: "future refused: ".into(),
+    };
+    let future_err = adapter
+        .apply_semantic_mutation(
+            &thread_id,
+            &wt,
+            BufferRevision::from_u64(999),
+            vec![future_op],
+        )
+        .unwrap_err();
+    assert_eq!(
+        future_err.code.code(),
+        ApplicationErrorCode::RevisionConflict.code()
+    );
+    let future_snapshot = codex_revision_snapshot(&service, &adapter, &thread_id);
+    assert_codex_revision_refusal_unchanged(&future_snapshot, &before_refusals);
+
+    let valid_op = EditOp::InsertText {
+        at: AnchorRef {
+            anchor_id: AnchorId("start".into()),
+            affinity: Affinity::After,
+        },
+        text: "3: ".into(),
+    };
+    let committed = adapter
+        .apply_semantic_mutation(&thread_id, &wt, BufferRevision::from_u64(1), vec![valid_op])
+        .expect("current-revision mutation still commits after refusals");
+    assert_eq!(committed.previous_revision, 1);
+    assert_eq!(committed.revision, 2);
+    assert_eq!(committed.workspace_id, "ws-test");
+    let after = codex_revision_snapshot(&service, &adapter, &thread_id);
+    assert_eq!(
+        after.source.0,
+        "3: 1: # Architecture\n\nCodex test document.\n\n## Implementation\n\nDetails.\n"
+    );
+    assert_eq!(after.source.1, 2);
+    assert_eq!(after.source.2, before_refusals.source.2);
+    let mut expected_info = before_refusals.editor_info.clone();
+    expected_info.revision = 2;
+    assert_eq!(after.editor_info, expected_info);
+    let mut expected_thread = before_refusals.thread.clone();
+    expected_thread.related_document_revision = Some(BufferRevision::from_u64(2));
+    assert_eq!(after.thread, expected_thread);
 }
 
 #[test]
