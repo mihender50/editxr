@@ -363,6 +363,43 @@ fn complete_save_marks_the_snapshot_revision_not_the_current_one() {
     );
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct HistoricalEncodingSaveCapture {
+    disk: Vec<u8>,
+    saved_revision: BufferRevision,
+    live_revision: BufferRevision,
+    is_clean: bool,
+    live_bytes: Vec<u8>,
+    history: editxr_document::History,
+}
+
+impl HistoricalEncodingSaveCapture {
+    fn capture(disk: &[u8], doc: &DocumentState) -> Self {
+        Self {
+            disk: disk.to_vec(),
+            saved_revision: doc.saved_revision(),
+            live_revision: doc.revision(),
+            is_clean: doc.is_clean(),
+            live_bytes: doc.rope().to_bytes(),
+            history: doc.history().clone(),
+        }
+    }
+}
+
+fn historical_encoding_capture_matches(
+    captured: &HistoricalEncodingSaveCapture,
+    expected: &[u8],
+    live_before: &[u8],
+    history_before: &editxr_document::History,
+) -> bool {
+    captured.disk == expected
+        && captured.saved_revision == BufferRevision::from_u64(1)
+        && captured.live_revision == BufferRevision::from_u64(2)
+        && !captured.is_clean
+        && captured.live_bytes == live_before
+        && &captured.history == history_before
+}
+
 fn historical_encoding_save_matches(
     disk: &[u8],
     doc: &DocumentState,
@@ -370,14 +407,83 @@ fn historical_encoding_save_matches(
     live_before: &[u8],
     history_before: &editxr_document::History,
 ) -> bool {
-    disk == expected
-        && doc.saved_revision() == BufferRevision::from_u64(1)
-        && doc.revision() == BufferRevision::from_u64(2)
-        && !doc.is_clean()
-        && doc.rope().to_bytes() == live_before
-        && doc.history() == history_before
+    historical_encoding_capture_matches(
+        &HistoricalEncodingSaveCapture::capture(disk, doc),
+        expected,
+        live_before,
+        history_before,
+    )
 }
 
+fn assert_historical_encoding_state_controls(
+    disk: &[u8],
+    doc: &DocumentState,
+    expected: &[u8],
+    live_before: &[u8],
+    history_before: &editxr_document::History,
+) {
+    let baseline = HistoricalEncodingSaveCapture::capture(disk, doc);
+    assert!(historical_encoding_capture_matches(
+        &baseline,
+        expected,
+        live_before,
+        history_before
+    ));
+    let mut history_doc = DocumentState::new(doc.rope().clone());
+    insert_at_start(&mut history_doc, "different history ");
+    let different_history = history_doc.history().clone();
+    assert_ne!(different_history, baseline.history);
+
+    // Fresh copies change one observed field, never the real document or disk.
+    for (index, fault) in [
+        "saved revision",
+        "live revision",
+        "clean flag",
+        "live bytes",
+        "History",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut corrupted = baseline.clone();
+        match index {
+            0 => corrupted.saved_revision = BufferRevision::INITIAL,
+            1 => corrupted.live_revision = BufferRevision::INITIAL,
+            2 => corrupted.is_clean = true,
+            3 => corrupted.live_bytes = expected.to_vec(),
+            4 => corrupted.history = different_history.clone(),
+            _ => unreachable!("five state controls"),
+        }
+        assert_eq!(
+            corrupted.disk, baseline.disk,
+            "{fault} must retain disk bytes"
+        );
+        let mut only_this_field = [false; 5];
+        only_this_field[index] = true;
+        assert_eq!(
+            [
+                corrupted.saved_revision != baseline.saved_revision,
+                corrupted.live_revision != baseline.live_revision,
+                corrupted.is_clean != baseline.is_clean,
+                corrupted.live_bytes != baseline.live_bytes,
+                corrupted.history != baseline.history,
+            ],
+            only_this_field,
+            "{fault} must change exactly one captured field"
+        );
+        assert!(
+            !historical_encoding_capture_matches(&corrupted, expected, live_before, history_before),
+            "historical state oracle accepted {fault}"
+        );
+    }
+    assert_eq!(
+        HistoricalEncodingSaveCapture::capture(disk, doc),
+        baseline,
+        "controls must leave the real post-save document and disk unchanged"
+    );
+}
+
+// mutant: test-local oracle evidence: omit each saved/live revision, clean, live bytes or History conjunct separately.
 // traceability: F-002-STA-01 - historical snapshot bytes preserve BOM/CRLF/Unicode and newer live state.
 #[test]
 fn a_snapshot_taken_before_an_edit_still_writes_the_snapshot_bytes() {
@@ -449,6 +555,19 @@ fn a_snapshot_taken_before_an_edit_still_writes_the_snapshot_bytes() {
             "historical encoding oracle accepted {fault}"
         );
     }
+
+    assert_historical_encoding_state_controls(
+        &disk,
+        &doc,
+        &expected,
+        &live_before,
+        &history_before,
+    );
+    assert_eq!(
+        bytes_at(&p),
+        disk,
+        "controls must leave real disk bytes unchanged"
+    );
 }
 
 // traceability: untraced - asserts how an error string READS; no F- clause governs message wording, and parking it against one would widen the claim past the artifact
