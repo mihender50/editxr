@@ -822,4 +822,73 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    // mutant: make Interrupted terminal in SocketFrameReader::read_frame; separately clear
+    // self.pos/self.len before returning a decoded frame, discarding the buffered second frame.
+    // traceability: untraced #1321 - SFB-P3-01 adapter read interruptions and buffered trailing frame; no feature mapping
+    #[test]
+    fn socket_frame_reader_retries_interrupted_reads_and_retains_trailing_frame() {
+        use super::SocketFrameReader;
+        use editxr_ipc::frame;
+        use std::io::{self, Read};
+
+        struct ScriptedRead {
+            steps: std::vec::IntoIter<io::Result<Vec<u8>>>,
+            calls: usize,
+        }
+        impl Read for ScriptedRead {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                self.calls += 1;
+                assert!(self.calls <= 7, "scripted read-call budget exceeded");
+                let bytes = self.steps.next().unwrap_or(Ok(Vec::new()))?;
+                assert!(bytes.len() <= buf.len(), "script chunk exceeds read buffer");
+                buf[..bytes.len()].copy_from_slice(&bytes);
+                Ok(bytes.len())
+            }
+        }
+
+        let limits = bridge_limits();
+        let first_payload = "é猫!";
+        let second_payload = "🦀ß?";
+        let first = frame::encode(first_payload, limits).expect("encode first");
+        let second = frame::encode(second_payload, limits).expect("encode second");
+        let mut tail = first[7..].to_vec();
+        tail.extend(second);
+        let mut source = ScriptedRead {
+            steps: vec![
+                Err(io::Error::from(io::ErrorKind::Interrupted)),
+                Ok(first[..2].to_vec()),
+                Ok(first[2..5].to_vec()),
+                Err(io::Error::from(io::ErrorKind::Interrupted)),
+                Ok(first[5..7].to_vec()),
+                Ok(tail),
+            ]
+            .into_iter(),
+            calls: 0,
+        };
+        let mut reader = SocketFrameReader::new(limits);
+        assert_eq!(
+            reader.read_frame(&mut source),
+            Ok(first_payload.to_owned()),
+            "interrupted fragmented reads must preserve the first UTF-8 payload"
+        );
+        let calls_after_first = source.calls;
+        assert_eq!(
+            calls_after_first, 6,
+            "first frame must consume the full script"
+        );
+        let second_reply = reader.read_frame(&mut source);
+        assert_eq!(
+            source.calls, calls_after_first,
+            "buffered second frame must not perform another underlying read"
+        );
+        assert_eq!(second_reply, Ok(second_payload.to_owned()));
+
+        let mut eof_reader = SocketFrameReader::new(limits);
+        assert_eq!(
+            eof_reader.read_frame(&mut io::empty()),
+            Err("editor closed the IPC socket".to_owned()),
+            "ordinary EOF must still report the existing closed-socket error"
+        );
+    }
 }
