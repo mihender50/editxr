@@ -546,6 +546,10 @@ mod unix_bridge {
             String::from_utf8(std::mem::take(&mut *raw))
                 .map_err(|_| "tokens file beside socket is not valid UTF-8".to_owned())?,
         );
+        // The raw bytes, text, and extracted token use Zeroizing wrappers, which
+        // zeroize the buffers they own on drop. JsonValue creates ordinary String
+        // copies of parsed credentials; those parser-owned allocations are not
+        // zeroized. drop(parsed) releases the tree but does not guarantee a secure wipe.
         let parsed = JsonValue::parse_with_limits(text.trim(), &bridge_limits())
             .map_err(|_| "tokens file beside socket is not valid JSON".to_owned())?;
         let token_str = parsed
@@ -908,5 +912,106 @@ mod tests {
             push_escaped_json_string(&mut out, input);
             assert_eq!(out, expected, "JSON literal for {input:?}");
         }
+    }
+
+    // mutant: make Interrupted terminal in either write/flush arm, or omit byte-slice advancement.
+    // traceability: untraced #1321 - WRC-P3-01 bounded scripted retry, progress and error controls.
+    #[test]
+    fn write_retry_controls_preserve_bytes_and_terminal_errors() {
+        use std::collections::VecDeque;
+        use std::io::{Error, ErrorKind, Write};
+        struct Script {
+            writes: VecDeque<Result<usize, ErrorKind>>,
+            flushes: VecDeque<Result<(), ErrorKind>>,
+            bytes: Vec<u8>,
+            flush_calls: usize,
+        }
+        impl Script {
+            fn new(
+                writes: Vec<Result<usize, ErrorKind>>,
+                flushes: Vec<Result<(), ErrorKind>>,
+            ) -> Self {
+                Self {
+                    writes: writes.into(),
+                    flushes: flushes.into(),
+                    bytes: Vec::new(),
+                    flush_calls: 0,
+                }
+            }
+        }
+        impl Write for Script {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                let n = self
+                    .writes
+                    .pop_front()
+                    .expect("bounded write call budget")
+                    .map_err(Error::from)?;
+                assert!(
+                    n <= bytes.len(),
+                    "scripted write cannot exceed remaining bytes"
+                );
+                self.bytes.extend_from_slice(&bytes[..n]);
+                Ok(n)
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                self.flush_calls += 1;
+                self.flushes
+                    .pop_front()
+                    .expect("bounded flush call budget")
+                    .map_err(Error::from)
+            }
+        }
+        let payload = b"abcdef";
+        let mut retry = Script::new(
+            vec![Err(ErrorKind::Interrupted), Ok(1), Ok(2), Ok(3)],
+            vec![Err(ErrorKind::Interrupted), Ok(())],
+        );
+        super::write_all_retry(&mut retry, payload)
+            .expect("interrupted writes and flush must retry");
+        assert_eq!(
+            retry.bytes, payload,
+            "partial writes must advance without duplication or omission"
+        );
+        assert!(retry.writes.is_empty(), "all scripted write steps consumed");
+        assert!(retry.flushes.is_empty(), "both flush steps consumed");
+        assert_eq!(
+            retry.flush_calls, 2,
+            "Interrupted flush retries exactly once"
+        );
+
+        for kind in [ErrorKind::WriteZero, ErrorKind::PermissionDenied] {
+            let step = if kind == ErrorKind::WriteZero {
+                Ok(0)
+            } else {
+                Err(kind)
+            };
+            let mut failed = Script::new(vec![step], vec![]);
+            assert_eq!(
+                super::write_all_retry(&mut failed, payload)
+                    .unwrap_err()
+                    .kind(),
+                kind
+            );
+            assert_eq!(
+                failed.flush_calls, 0,
+                "terminal write failure must not flush"
+            );
+            assert!(failed.bytes.is_empty());
+            assert!(failed.writes.is_empty());
+        }
+        let mut failed_flush = Script::new(vec![Ok(6)], vec![Err(ErrorKind::BrokenPipe)]);
+        assert_eq!(
+            super::write_all_retry(&mut failed_flush, payload)
+                .unwrap_err()
+                .kind(),
+            ErrorKind::BrokenPipe
+        );
+        assert_eq!(failed_flush.bytes, payload);
+        assert_eq!(
+            failed_flush.flush_calls, 1,
+            "terminal flush error must not retry"
+        );
+        assert!(failed_flush.writes.is_empty());
+        assert!(failed_flush.flushes.is_empty());
     }
 }
