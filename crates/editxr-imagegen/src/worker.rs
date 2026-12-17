@@ -679,8 +679,14 @@ impl Default for EditorImageWorker {
 }
 
 impl EditorImageWorker {
-    /// Select the startup backend. System credential construction and lookup
-    /// are lazy: neither happens until a fresh confirmed request reaches work.
+    /// Select the startup backend by installing lazy credential closures.
+    /// Construction does not invoke either closure. For Gemini, the optional
+    /// presence probe runs when the caller invokes [`Self::live_key_absent`],
+    /// which the editor does before opening the prompt or obtaining consent.
+    /// That probe constructs a system credential helper and performs a lookup,
+    /// including a possible keychain query, synchronously; it can block its caller.
+    /// The separate confirmed-request lookup closure runs only when a fresh
+    /// confirmed request reaches worker preparation.
     #[must_use]
     pub fn configured(selection: crate::seam::ProviderSelection) -> Self {
         match selection {
@@ -747,8 +753,14 @@ impl EditorImageWorker {
         )
     }
 
-    /// True when a live provider is selected and no key can be found anywhere.
-    /// The probe never returns or keeps the key. Always false without a probe.
+    /// Run the optional live-provider presence probe; `true` means no key was found.
+    /// The probe returns only a boolean, not a key. False without a probe.
+    ///
+    /// An installed probe runs synchronously on this method's caller. The system
+    /// probe installed by [`Self::configured`] constructs a credential helper and
+    /// performs a lookup that can query the keychain and block; this method adds
+    /// no timeout. The editor calls it before opening the prompt or obtaining
+    /// consent, separately from the confirmed-request credential lookup.
     #[must_use]
     pub fn live_key_absent(&self) -> bool {
         match &self.backend {
