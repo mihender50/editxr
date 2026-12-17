@@ -1,6 +1,8 @@
 //! Unit tests for the shared display-width table (`width.rs`, width-one1, #1322).
 
-use crate::reflow::{char_column_width, grapheme_column_width};
+use editxr_document::{BufferRevision, DocumentRope};
+
+use crate::reflow::{char_column_width, grapheme_column_width, ChromePolicy, ReflowLayout};
 use crate::width::{char_width, grapheme_width, is_east_asian_ambiguous};
 
 // mutant: drop U+2329/U+232A or truncate CJK Plane 2/3 at U+2FA1F/U+3134F in width.rs::is_cjk.
@@ -176,4 +178,35 @@ fn ideographic_half_fill_space_u303f_is_two_columns_in_reflow_and_frame_width() 
     let line = "a\u{303F}b";
     let total: usize = line.chars().map(char_column_width).sum();
     assert_eq!(total, 4);
+}
+
+// mutant: carve U+303F out of width.rs::is_cjk so the three-column layout incorrectly stays on one row.
+// traceability: untraced - #1322 follow-up UWR-P3-01 pins actual U+303F wrapping without a feature manifest change.
+#[test]
+fn ideographic_half_fill_space_u303f_wraps_at_three_content_columns() {
+    let source = "a\u{303F}b";
+    let rope = DocumentRope::from_bytes(source.as_bytes()).expect("rope");
+    let policy = ChromePolicy {
+        show_gutter: false,
+        ..Default::default()
+    };
+
+    let narrow = ReflowLayout::compute(&rope, BufferRevision::INITIAL, 3, 24, &policy);
+    assert_eq!(narrow.content_width, 3);
+    let rows: Vec<_> = narrow
+        .visual_lines
+        .iter()
+        .map(|line| line.text.as_str())
+        .collect();
+    assert_eq!(rows, ["a\u{303F}", "b"]);
+    assert_eq!(narrow.visual_lines[1].source_byte_start, 4);
+
+    let wide = ReflowLayout::compute(&rope, BufferRevision::INITIAL, 4, 24, &policy);
+    assert_eq!(wide.content_width, 4);
+    let rows: Vec<_> = wide
+        .visual_lines
+        .iter()
+        .map(|line| line.text.as_str())
+        .collect();
+    assert_eq!(rows, [source]);
 }
