@@ -891,4 +891,22 @@ mod tests {
             "ordinary EOF must still report the existing closed-socket error"
         );
     }
+    // mutant: emit CR/tab verbatim in its dedicated arm, or NUL verbatim in the C0 arm
+    // traceability: untraced #1321 - TJC-P3-01 pins exact control escapes and printable Unicode without changing the feature manifest
+    #[test]
+    fn json_string_escape_preserves_control_literals_and_unicode() {
+        for (input, expected) in [
+            ("\0", r#""\u0000""#),
+            ("\u{0008}", r#""\u0008""#),
+            ("\u{000c}", r#""\u000c""#),
+            ("\r", r#""\r""#),
+            ("\t", r#""\t""#),
+            ("\u{001f}", r#""\u001f""#),
+            ("café 東京 🦀", "\"café 東京 🦀\""),
+        ] {
+            let mut out = String::new();
+            push_escaped_json_string(&mut out, input);
+            assert_eq!(out, expected, "JSON literal for {input:?}");
+        }
+    }
 }
