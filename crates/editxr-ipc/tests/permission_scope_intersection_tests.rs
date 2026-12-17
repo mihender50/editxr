@@ -266,3 +266,54 @@ fn psi_02_multilayer_contextual_conjunction_keeps_both_boundaries() {
         assert_eq!(scope.intersect(&scope), scope);
     }
 }
+
+// traceability: untraced - PDD-P3-01 derived-Deny profile coverage follow-up, no product manifest mapping (EX-1350).
+// mutant: narrow AgentPermissionProfile::intersect propose_only to input flags or Deny INPUT scopes, ignoring a Deny derived from disjoint Explicit lists.
+#[test]
+fn pdd_disjoint_explicit_profiles_derive_propose_only_in_both_orders() {
+    let left = open_profile(ScopeRule::Explicit(paths(&[DOC])));
+    let right = open_profile(ScopeRule::Explicit(paths(&[SIBLING])));
+    assert!(!left.propose_only && !right.propose_only);
+    assert!(matches!(&left.mutate_document, ScopeRule::Explicit(p) if !p.is_empty()));
+    assert!(matches!(&right.mutate_document, ScopeRule::Explicit(p) if !p.is_empty()));
+    for effective in [left.intersect(&right), right.intersect(&left)] {
+        assert_eq!(effective.mutate_document, ScopeRule::Deny);
+        assert!(
+            effective.propose_only,
+            "derived Deny must make the profile propose-only"
+        );
+        for target in [DOC, SIBLING] {
+            assert!(
+                !effective.permits(
+                    AgentOperation::MutateDocument,
+                    Path::new(DOC),
+                    Path::new(WS),
+                    Path::new(target),
+                ),
+                "disjoint intersection denies {target}"
+            );
+        }
+    }
+
+    let overlapping = open_profile(ScopeRule::Explicit(paths(&[DOC, SIBLING])));
+    assert!(!overlapping.propose_only);
+    for effective in [left.intersect(&overlapping), overlapping.intersect(&left)] {
+        assert_eq!(
+            effective.mutate_document,
+            ScopeRule::Explicit(paths(&[DOC]))
+        );
+        assert!(!effective.propose_only, "overlap retains direct mutation");
+        assert!(effective.permits(
+            AgentOperation::MutateDocument,
+            Path::new(DOC),
+            Path::new(WS),
+            Path::new(DOC),
+        ));
+        assert!(!effective.permits(
+            AgentOperation::MutateDocument,
+            Path::new(DOC),
+            Path::new(WS),
+            Path::new(SIBLING),
+        ));
+    }
+}
