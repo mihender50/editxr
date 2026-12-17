@@ -4,7 +4,7 @@
 //!
 //! It is a tripwire over tokens, not name resolution: besides the spelled-out
 //! `std::env::set_var` it follows an `as` alias of the module and, once a file
-//! glob-imports it, bare `set_var(` calls in that file.
+//! glob-imports it, bare mutator calls and assignment values in that file.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -195,6 +195,7 @@ enum Token {
     RBrace,
     Dot,
     LParen,
+    Equals,
     Star,
     Other,
 }
@@ -225,6 +226,10 @@ fn tokenize(stripped: &str) -> Vec<Token> {
             }
             b'(' => {
                 tokens.push(Token::LParen);
+                i += 1;
+            }
+            b'=' => {
+                tokens.push(Token::Equals);
                 i += 1;
             }
             b'*' => {
@@ -389,6 +394,7 @@ fn scan_source(rel_path: &str, source: &str) -> Vec<Finding> {
                                 Token::ColonColon
                                 | Token::Dot
                                 | Token::LParen
+                                | Token::Equals
                                 | Token::Star
                                 | Token::Other => {}
                             }
@@ -402,9 +408,9 @@ fn scan_source(rel_path: &str, source: &str) -> Vec<Finding> {
         i += 1;
     }
 
-    // After a glob import the mutators are bare names: flag a call
-    // `set_var(` that is not a method (`x.set_var(`), not another path
-    // (`other::set_var(`) and not a definition (`fn set_var(`).
+    // After a glob import, flag bare mutator calls and function values directly
+    // after `=`. Exclude methods, other paths and function definitions as before;
+    // this remains a per-file token tripwire, not lexical or type resolution.
     if has_glob_import(&tokens, &roots) {
         for (at, token) in tokens.iter().enumerate() {
             let Token::Ident(name, line) = token else {
@@ -416,7 +422,8 @@ fn scan_source(rel_path: &str, source: &str) -> Vec<Finding> {
             let previous = at.checked_sub(1).and_then(|p| tokens.get(p));
             let is_call = matches!(tokens.get(at + 1), Some(Token::LParen));
             let is_other_path = matches!(previous, Some(Token::ColonColon | Token::Dot));
-            if is_call && !is_other_path && !is_ident(previous, "fn") {
+            let is_function_value = matches!(previous, Some(Token::Equals));
+            if (is_call || is_function_value) && !is_other_path && !is_ident(previous, "fn") {
                 findings.push(Finding {
                     file: rel_path.to_owned(),
                     line: *line,
@@ -668,4 +675,60 @@ fn ok() {
         scan_source("crates/editxr-app/src/alias.rs", unrelated),
         Vec::new()
     );
+}
+
+// traceability: untraced - EGF-P3-01 (#1350) source-tripwire fixtures for test environment-lock hygiene, not a product feature.
+// mutant: restore the call-only is_call gate in scan_source, ignoring bare assignment values after an env glob.
+#[test]
+fn scan_catches_glob_mutator_function_values_and_retains_exclusions() {
+    for glob in [
+        "use std::env::*;",
+        "use std::env as e; use e::*;",
+        "use std::env::{*};",
+    ] {
+        let sample = format!(
+            "{glob}\nfn bad() {{\nlet f =\nset_var; f(\"K\", \"V\");\nlet g = remove_var;\nlet h = set_current_dir;\n}}\n"
+        );
+        assert_eq!(
+            scan_source("crates/editxr-app/src/alias.rs", &sample),
+            vec![
+                finding(4, "set_var"),
+                finding(5, "remove_var"),
+                finding(6, "set_current_dir"),
+            ],
+            "glob function-value references: {glob}"
+        );
+    }
+
+    // An explicit import is reported once, plus the distinct assignment reference.
+    assert_eq!(
+        scan_source(
+            "crates/editxr-app/src/alias.rs",
+            "use std::env::{*, set_var};\nlet f = set_var;\n"
+        ),
+        vec![finding(1, "set_var"), finding(2, "set_var")]
+    );
+    let controls = r##"
+use std::env::*;
+fn set_var() {}
+fn remove_var() {}
+fn set_current_dir() {}
+fn ok(mut lock: editxr_testkit::ProcessEnvLock) {
+    let a = lock.set_var;
+    let b = lock.remove_var;
+    let c = lock.set_current_dir;
+    let d = other::set_var;
+    let e = other::remove_var;
+    let f = other::set_current_dir;
+    let g = var;
+    let h = current_dir;
+    let s = "let f = set_var;";
+    let r = r#"let f = remove_var;"#;
+    // let f = set_current_dir;
+    /* let f = set_var; */
+}
+"##;
+    assert!(scan_source("crates/editxr-app/src/alias.rs", controls).is_empty());
+    let no_glob = "let a = set_var;\nlet b = remove_var;\nlet c = set_current_dir;";
+    assert!(scan_source("crates/editxr-app/src/alias.rs", no_glob).is_empty());
 }
