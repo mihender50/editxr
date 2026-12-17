@@ -357,6 +357,61 @@ fn assert_codex_revision_refusal_unchanged(
     );
 }
 
+// traceability: untraced - CSN-P3-01 tests the snapshot assertion oracle, not production refusal behavior (EX-CSN-P3-01).
+#[test]
+fn codex_refusal_snapshot_rejects_corrupted_source_revisions() {
+    let service = Arc::new(RwLock::new(create_sample_service()));
+    let mut adapter = CodexHarnessAdapter::new(
+        Arc::clone(&service),
+        CodexProtocolVersion(SUPPORTED_CODEX_PROTOCOL_VERSION),
+    );
+    let thread_id = CodexThreadId("th-snapshot-controls".into());
+    let worktree = PathBuf::from("/repo/snapshot-controls");
+    adapter.create_thread(thread_id.clone(), Some(worktree.clone()));
+    adapter
+        .apply_semantic_mutation(
+            &thread_id,
+            &worktree,
+            BufferRevision::INITIAL,
+            vec![EditOp::InsertText {
+                at: AnchorRef {
+                    anchor_id: AnchorId("start".into()),
+                    affinity: Affinity::After,
+                },
+                text: "1: ".into(),
+            }],
+        )
+        .expect("fixture reaches document revision 1");
+    let baseline = codex_revision_snapshot(&service, &adapter, &thread_id);
+    assert_eq!(baseline.source.1, 1);
+    assert_eq!(baseline.editor_info.revision, 1);
+    assert_eq!(
+        baseline.thread.related_document_revision,
+        Some(BufferRevision::from_u64(1))
+    );
+    let unchanged = codex_revision_snapshot(&service, &adapter, &thread_id);
+    assert_codex_revision_refusal_unchanged(&unchanged, &baseline);
+
+    let mut rejected_revisions = Vec::new();
+    for revision in [0, 999] {
+        let mut corrupted = codex_revision_snapshot(&service, &adapter, &thread_id);
+        corrupted.source.1 = revision;
+        // Only the assertion is caught: fixture/capture panics cannot count as rejection.
+        if std::panic::catch_unwind(|| {
+            assert_codex_revision_refusal_unchanged(&corrupted, &baseline);
+        })
+        .is_err()
+        {
+            rejected_revisions.push(revision);
+        }
+    }
+    assert_eq!(
+        rejected_revisions,
+        [0, 999],
+        "snapshot oracle must reject both corrupted source revisions"
+    );
+}
+
 // traceability: F-019-EVT-01 - stale/future refusals preserve full service/thread state and allow the next valid commit.
 #[test]
 fn codex_mutation_routed_through_revision_safe_service() {
