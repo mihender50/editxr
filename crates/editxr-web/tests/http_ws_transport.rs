@@ -852,8 +852,35 @@ fn read_server_text_frame(stream: &mut TcpStream) -> Vec<u8> {
     payload
 }
 
-// traceability: F-060 - F-060-UNW-44 outbound message above max_server_message_bytes closes 1008
-// mutant: remove the `text.len() > self.config.max_server_message_bytes` guard in RawWebSocket::send_text (TRWS-01), or tighten `>` to `>=` so 64-byte exact-cap echo fails (TRWS-02)
+fn read_server_close_payload(stream: &mut TcpStream) -> (u16, String) {
+    stream
+        .set_read_timeout(Some(Duration::from_secs(30)))
+        .expect("timeout");
+    let mut header = [0u8; 2];
+    stream
+        .read_exact(&mut header)
+        .expect("read close frame header");
+    assert_eq!(
+        header[0], 0x88,
+        "expected final close frame without RSV bits"
+    );
+    assert_eq!(header[1] & 0x80, 0, "server frames must be unmasked");
+    let len = usize::from(header[1] & 0x7F);
+    assert!(
+        (2..=125).contains(&len),
+        "close payload must contain a status code and fit a control frame, got {len}"
+    );
+    let mut payload = vec![0u8; len];
+    stream
+        .read_exact(&mut payload)
+        .expect("read complete close frame payload");
+    let code = u16::from_be_bytes([payload[0], payload[1]]);
+    let reason = String::from_utf8(payload[2..].to_vec()).expect("UTF-8 close reason");
+    (code, reason)
+}
+
+// traceability: F-060 - F-060-UNW-44 and WCR-P3-01 outbound cap closes 1008 with reason "slow client"
+// mutant: change only the outbound cap close reason to "wrong reason" (WCR-P3-01); remove the `text.len() > self.config.max_server_message_bytes` guard in RawWebSocket::send_text (TRWS-01), or tighten `>` to `>=` so 64-byte exact-cap echo fails (TRWS-02)
 #[test]
 fn raw_ws_outbound_message_above_cap_closes_1008_and_at_or_below_cap_echoes() {
     let ws_config = WsConfig {
@@ -865,7 +892,7 @@ fn raw_ws_outbound_message_above_cap_closes_1008_and_at_or_below_cap_echoes() {
     let port = addr.port();
 
     // TRWS-01: 100 bytes and exact limit+1 (65 bytes) exceed the 64-byte outbound cap:
-    // server must close 1008 instead of delivering a data frame.
+    // server must close 1008 with the exact reason "slow client".
     for len in [100usize, 65] {
         let (mut s, resp) = upgrade_ws_stream(addr, port, "");
         assert_eq!(resp.status, 101);
@@ -877,10 +904,14 @@ fn raw_ws_outbound_message_above_cap_closes_1008_and_at_or_below_cap_echoes() {
             text.as_bytes(),
         ))
         .expect("write oversized text frame");
+        let (code, reason) = read_server_close_payload(&mut s);
         assert_eq!(
-            read_server_close_code(&mut s),
-            WS_CLOSE_POLICY_VIOLATION,
+            code, WS_CLOSE_POLICY_VIOLATION,
             "outbound {len}-byte text exceeds 64-byte cap and must close 1008"
+        );
+        assert_eq!(
+            reason, "slow client",
+            "outbound {len}-byte text above cap must carry the exact close reason"
         );
     }
 
