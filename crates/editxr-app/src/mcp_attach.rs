@@ -5,8 +5,12 @@
 //! `session.authenticate` using the mode-0600 `<socket stem>.tokens` file.
 //! Stale-revision (`1001 REVISION_CONFLICT`) replies to `tools/call` are rewritten
 //! into MCP `isError: true` tool results naming the expected and current revisions.
-//! Session tokens are held in `Zeroizing` buffers and are never emitted to argv,
-//! `stdout`, `stderr`, or logs.
+//! The raw tokens file bytes, their UTF-8 text, the extracted token, the
+//! authentication request and its encoded frame are held in `Zeroizing` buffers.
+//! The parse tree that `editxr_ipc::json::JsonValue` builds from the tokens file
+//! is not zeroized (its `String` leaves live in `editxr-ipc`, which this bridge does
+//! not change). Session tokens are never emitted to argv, `stdout`, `stderr`, or
+//! logs.
 
 use std::io::{Read, Write};
 use std::path::Path;
@@ -30,6 +34,8 @@ const MAX_TOKENS_FILE_BYTES: usize = 16 * 1024;
 const MAX_DISCOVERED_SOCKETS: usize = 256;
 const MAX_DIAGNOSTIC_BYTES: usize = 480;
 const AUTH_REQUEST_ID: &str = "mcp-attach-auth";
+/// The reader's text for a clean EOF; `authenticate_session` maps it to its own wording.
+const SOCKET_CLOSED: &str = "editor closed the IPC socket";
 
 /// Limits configured for the stdio bridge: 1 MiB cap on both requests and replies (R7).
 #[must_use]
@@ -167,7 +173,7 @@ impl SocketFrameReader {
             }
             match reader.read(&mut self.buf) {
                 Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
-                Ok(0) => return Err("editor closed the IPC socket".to_owned()),
+                Ok(0) => return Err(SOCKET_CLOSED.to_owned()),
                 Ok(n) => {
                     self.pos = 0;
                     self.len = n;
@@ -256,9 +262,16 @@ fn authenticate_session<S: Read + Write>(
         .map_err(|_| "failed to send authentication frame to editor socket".to_owned())?;
     drop(encoded);
 
-    let reply_raw = frame_reader
-        .read_frame(stream)
-        .map_err(|_| "editor closed the IPC socket during authentication".to_owned())?;
+    // Keep the reader's cause (an oversized declared length, a non-UTF-8 payload, a read
+    // error) instead of reporting every failure as a closed socket. Those texts carry
+    // lengths and offsets only, never frame bytes, so the token cannot reach the message.
+    let reply_raw = frame_reader.read_frame(stream).map_err(|cause| {
+        if cause == SOCKET_CLOSED {
+            "editor closed the IPC socket during authentication".to_owned()
+        } else {
+            format!("{cause} (during authentication)")
+        }
+    })?;
     let reply = JsonValue::parse_with_limits(&reply_raw, &limits)
         .map_err(|_| "editor returned invalid authentication reply".to_owned())?;
     if reply.get("error").is_some() {
@@ -606,6 +619,101 @@ mod unix_bridge {
         ) {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => diagnostic(&err),
+        }
+    }
+
+    #[cfg(test)]
+    mod uid_mismatch_tests {
+        use super::{connect_explicit_socket, discover_live_socket_in, read_session_token};
+        use crate::cli::McpAttachRole;
+        use std::os::unix::fs::PermissionsExt;
+        use std::os::unix::net::UnixListener;
+        use std::path::PathBuf;
+
+        const SECRET: &str = "tok-secret-1321-uid";
+
+        fn real_uid() -> u32 {
+            super::current_uid()
+        }
+
+        /// A uid that is not the owner of anything this test creates.
+        fn other_uid() -> u32 {
+            real_uid().wrapping_add(1)
+        }
+
+        fn scratch(name: &str) -> PathBuf {
+            let dir = PathBuf::from(format!("/tmp/exmcp-uid-{}-{name}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).expect("mkdir");
+            dir
+        }
+
+        // mutant: delete the `meta.uid() != uid` refusal in connect_explicit_socket.
+        // traceability: untraced #1321 P3 6f70382c4a76 - MCA-P3-02 explicit socket owner check
+        #[test]
+        fn connect_explicit_socket_refuses_a_socket_owned_by_another_uid() {
+            let dir = scratch("explicit");
+            let path = dir.join("editxr.sock");
+            let _listener = UnixListener::bind(&path).expect("bind");
+
+            let refused = connect_explicit_socket(&path, other_uid())
+                .expect_err("a socket owned by a different uid must be refused");
+            assert!(
+                refused.contains("not owned by the current user"),
+                "{refused}"
+            );
+
+            let (found, _stream) =
+                connect_explicit_socket(&path, real_uid()).expect("the owner is accepted");
+            assert_eq!(found, path);
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        // mutant: delete the `|| meta.uid() != uid` condition in discover_live_socket_in.
+        // traceability: untraced #1321 P3 6f70382c4a76 - MCA-P3-02 discovery owner check
+        #[test]
+        fn discovery_skips_a_live_socket_owned_by_another_uid() {
+            let dir = scratch("discover");
+            let path = dir.join("4242.sock");
+            let _listener = UnixListener::bind(&path).expect("bind");
+
+            // The XDG name carries no uid, so only the owner check can reject it.
+            let refused = discover_live_socket_in(&dir, true, other_uid())
+                .expect_err("a socket owned by a different uid must not be discovered");
+            assert!(refused.contains("no live editxr socket found"), "{refused}");
+
+            let (found, _stream) = discover_live_socket_in(&dir, true, real_uid())
+                .expect("the owner's socket is discovered");
+            assert_eq!(found, path);
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        // mutant: delete the `meta.uid() != uid` refusal in read_session_token.
+        // traceability: untraced #1321 P3 6f70382c4a76 - MCA-P3-02 tokens file owner check
+        #[test]
+        fn read_session_token_refuses_a_tokens_file_owned_by_another_uid() {
+            let dir = scratch("tokens");
+            let socket = dir.join("editxr.sock");
+            let tokens = socket.with_extension("tokens");
+            std::fs::write(&tokens, format!("{{\"reviewer\":\"{SECRET}\"}}")).expect("write");
+            std::fs::set_permissions(&tokens, std::fs::Permissions::from_mode(0o600))
+                .expect("chmod");
+
+            let refused = read_session_token(&socket, other_uid(), McpAttachRole::Reviewer)
+                .expect_err("a tokens file owned by a different uid must be refused");
+            assert!(
+                refused.contains("not owned by the current user"),
+                "{refused}"
+            );
+            assert!(
+                !refused.contains(SECRET),
+                "the refusal must not leak the token"
+            );
+
+            let token = read_session_token(&socket, real_uid(), McpAttachRole::Reviewer)
+                .expect("the owner's tokens file is read");
+            assert_eq!(token.as_str(), SECRET);
+            let _ = std::fs::remove_dir_all(&dir);
         }
     }
 }
@@ -1013,5 +1121,117 @@ mod tests {
         );
         assert!(failed_flush.writes.is_empty());
         assert!(failed_flush.flushes.is_empty());
+    }
+
+    /// A scripted socket: `input` is what the editor "sends", `written` records
+    /// what the bridge wrote to it.
+    struct ScriptedSocket {
+        input: std::io::Cursor<Vec<u8>>,
+        written: Vec<u8>,
+    }
+
+    impl ScriptedSocket {
+        fn replying(bytes: Vec<u8>) -> Self {
+            Self {
+                input: std::io::Cursor::new(bytes),
+                written: Vec::new(),
+            }
+        }
+    }
+
+    impl std::io::Read for ScriptedSocket {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            self.input.read(buf)
+        }
+    }
+
+    impl std::io::Write for ScriptedSocket {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.written.extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    const SECRET: &str = "tok-secret-1321-p3";
+
+    /// Runs `authenticate_session` against a scripted editor reply and returns
+    /// the error message, asserting the failure is closed (an `Err`) and that the
+    /// message does not repeat the session token.
+    fn authentication_error_for(reply: Vec<u8>) -> String {
+        use super::{authenticate_session, SocketFrameReader};
+        use crate::cli::McpAttachRole;
+        let limits = bridge_limits();
+        let mut socket = ScriptedSocket::replying(reply);
+        let mut reader = SocketFrameReader::new(limits);
+        let token = zeroize::Zeroizing::new(SECRET.to_owned());
+        let err = authenticate_session(
+            &mut socket,
+            &mut reader,
+            McpAttachRole::Reviewer,
+            &token,
+            limits,
+        )
+        .expect_err("a broken authentication reply must fail closed");
+        assert!(
+            !err.contains(SECRET),
+            "the error must not repeat the session token: {err}"
+        );
+        assert!(
+            String::from_utf8_lossy(&socket.written).contains(SECRET),
+            "precondition: the request did carry the token to the editor"
+        );
+        err
+    }
+
+    // mutant: map the read_frame error in authenticate_session back to the fixed "editor closed the IPC socket during authentication" text (the |_| closure).
+    // traceability: untraced #1321 P3 3c3b543bc9cd - MCA-P3-01 authentication names the frame error cause
+    #[test]
+    fn authentication_reports_an_oversized_or_non_utf8_reply_as_such_and_a_closed_socket_as_closed()
+    {
+        // The header declares one byte more than the bridge's 1 MiB bound.
+        let too_large = u32::try_from(MAX_BRIDGE_MESSAGE_BYTES + 1)
+            .expect("fits in u32")
+            .to_be_bytes()
+            .to_vec();
+        let err = authentication_error_for(too_large);
+        assert!(
+            err.contains("frame header declares") && err.contains("limit is"),
+            "names the oversize cause: {err}"
+        );
+        assert!(
+            !err.contains("closed the IPC socket"),
+            "an oversize reply is not a closed socket: {err}"
+        );
+
+        // A complete frame whose payload is not UTF-8.
+        let mut not_utf8 = 2_u32.to_be_bytes().to_vec();
+        not_utf8.extend_from_slice(&[0xff, 0xfe]);
+        let err = authentication_error_for(not_utf8);
+        assert!(
+            err.contains("not valid UTF-8"),
+            "names the non-UTF-8 cause: {err}"
+        );
+        assert!(
+            !err.contains("closed the IPC socket"),
+            "a non-UTF-8 reply is not a closed socket: {err}"
+        );
+
+        // Both messages say they happened during authentication.
+        assert!(err.contains("authentication"), "{err}");
+
+        // A genuinely closed socket keeps its existing text.
+        assert_eq!(
+            authentication_error_for(Vec::new()),
+            "editor closed the IPC socket during authentication"
+        );
+        // So does a header cut short by EOF (the reader sees EOF, not a frame error).
+        assert_eq!(
+            authentication_error_for(vec![0, 0]),
+            "editor closed the IPC socket during authentication"
+        );
     }
 }
