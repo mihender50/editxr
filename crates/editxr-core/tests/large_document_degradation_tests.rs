@@ -232,6 +232,63 @@ fn assert_oracle_rejects_corrupted_snapshots() {
             anchors: Vec::new(),
         },
     );
+    // ALM-CONTROL-01: start from a genuine accepted large-file reducer edit.
+    assert_eq!(
+        verify_reducer_step(&turned_off_state, rev_before, expected_after, true),
+        Ok(())
+    );
+    let mut accepted_state = turned_off_state;
+    let assert_rejected = |state: &EditorState, expected_bytes: &[u8], prefix: &str| {
+        let diagnostic = verify_reducer_step(state, rev_before, expected_bytes, true)
+            .expect_err("oracle must reject the isolated control");
+        assert!(
+            diagnostic.starts_with(prefix),
+            "expected {prefix:?}, got {diagnostic:?}"
+        );
+    };
+
+    // Wrong expected source bytes retain the committed outcome and document revision.
+    assert_rejected(&accepted_state, b"wrong source bytes", "bytes mismatch:");
+
+    // A fresh document has the same bytes but revision zero. Retain the genuine
+    // Committed outcome so this reaches the document-revision check, not outcome.
+    let committed_document = std::mem::replace(
+        &mut accepted_state.document,
+        DocumentState::new(DocumentRope::from_bytes(expected_after).unwrap()),
+    );
+    assert_rejected(&accepted_state, expected_after, "revision mismatch:");
+    accepted_state.document = committed_document;
+
+    // Each policy control starts with every preceding condition restored.
+    accepted_state.degradation.diagram_previews_enabled = true;
+    assert_rejected(
+        &accepted_state,
+        expected_after,
+        "diagram_previews_enabled mismatch:",
+    );
+    accepted_state.degradation.diagram_previews_enabled = false;
+
+    accepted_state.degradation.full_document_mcp_reads_enabled = true;
+    assert_rejected(
+        &accepted_state,
+        expected_after,
+        "full_document_mcp_reads_enabled mismatch:",
+    );
+    accepted_state.degradation.full_document_mcp_reads_enabled = false;
+
+    accepted_state.degradation.bounded_editing_available = false;
+    assert_rejected(
+        &accepted_state,
+        expected_after,
+        "bounded_editing_available must remain true",
+    );
+    accepted_state.degradation.bounded_editing_available = true;
+    assert_eq!(
+        verify_reducer_step(&accepted_state, rev_before, expected_after, true),
+        Ok(())
+    );
+
+    let mut turned_off_state = accepted_state;
     turned_off_state.degradation.large_file_mode = false;
     assert!(
         verify_reducer_step(&turned_off_state, rev_before, expected_after, true).is_err(),
@@ -241,6 +298,7 @@ fn assert_oracle_rejects_corrupted_snapshots() {
 
 // traceability: F-048-UBI-01 - AC-LARGE-MODE-REDUCER-EDIT-01 large-file policy preserves canonical state and permits bounded HumanInput SemanticEdit, SemanticUndo, and SemanticRedo through reduce at threshold and threshold+1 while keeping expensive features disabled.
 // mutant: feed a captured no-op or CoreOutcome::Rejected snapshot (with bounded_editing_available=true) to verify_reducer_step (rejected by the same oracle used on live reduce output).
+// mutant: independently bypass the bytes, document-revision, diagram, MCP-read, or bounded-editing oracle check; its isolated control must fail.
 #[test]
 fn large_document_degradation_preserves_canonical_source_and_revision() {
     // F-048-UBI-01: The system shall implement Large-Document Degradation without bypassing
