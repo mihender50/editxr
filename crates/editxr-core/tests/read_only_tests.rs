@@ -245,9 +245,11 @@ fn assert_read_only_denial_preserves_populated_redo_branch() {
     cleared_redo.history = history_without_redo;
     assert_eq!(cleared_redo.bytes, before.bytes);
     assert_eq!(cleared_redo.revision, before.revision);
+    let error = verify_preserved_snapshot(&cleared_redo, &before)
+        .expect_err("oracle must reject a snapshot whose redo branch was cleared");
     assert!(
-        verify_preserved_snapshot(&cleared_redo, &before).is_err(),
-        "oracle must reject a snapshot whose redo branch was cleared"
+        error.contains("history changed across read-only denial"),
+        "cleared redo must report a history mismatch: {error}"
     );
 
     // Disabling read-only allows SemanticRedo through reduce to replay the preserved entry.
