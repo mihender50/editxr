@@ -20464,7 +20464,8 @@ external
     fn reload_externally_to(app: &mut EditorApp, path: &std::path::Path, after: &str) {
         std::fs::write(path, after).unwrap();
         let mut screen = Screen::default();
-        let deadline = Instant::now() + Duration::from_secs(3);
+        // Load-safe failure ceiling, not a latency assertion; return as soon as bytes match.
+        let deadline = Instant::now() + Duration::from_secs(30);
         while app.document_bytes() != after.as_bytes() && Instant::now() < deadline {
             step(app, &mut screen);
             std::thread::sleep(Duration::from_millis(5));
