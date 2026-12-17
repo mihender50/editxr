@@ -35270,6 +35270,83 @@ mod p3fix_386_overscan_tests {
         }
     }
 
+    // mutant: remove the raw-view projection filter in admit_truncating_overscan.
+    // traceability: untraced - RCT-P3-01 cached projected-to-raw overscan transition (EX-386).
+    #[test]
+    fn rct_p3_01_cached_projection_to_raw_uses_source_rows() {
+        let _guard = super::tests::image_counter_lock();
+        let (mut app, _dir) = super::tests::s2_app_with_image(6);
+        app.set_soft_wrap(false);
+        app.line_numbers = LineNumberMode::Hidden;
+        let bytes = app.editor_state.document.rope().to_bytes();
+        let revision = app.editor_state.document.revision();
+        let _ = app.render_frame(20, 5);
+        assert!(!app.raw_view);
+        let raw_rows = app.line_count();
+        assert_eq!(raw_rows, 4);
+        let projected_rows = app
+            .projection_ref()
+            .unwrap()
+            .screen_rows_between(0, raw_rows);
+        assert_ne!(
+            projected_rows, raw_rows,
+            "fixture must expand the image block"
+        );
+        assert!(app.projection_cache.is_some());
+
+        app.raw_view = true;
+        app.scroll_offset = 2;
+        app.cursor_row = 2;
+        app.user_scrolled = true;
+        let zero = app.render_frame(20, 2);
+        let state = (
+            app.cursor_row,
+            app.cursor_col,
+            app.scroll_offset,
+            app.view_offsets.hscroll,
+            app.user_scrolled,
+        );
+        app.set_overscan_request(OverscanRequest {
+            top: 8,
+            bottom: 30,
+            left: 0,
+            right: 0,
+        });
+        let with = app.render_frame(20, 2);
+        assert!(
+            app.projection_cache.is_some(),
+            "transition retains the cache"
+        );
+        assert_eq!(
+            app.overscan_admitted,
+            plan(
+                2..3,
+                0..20,
+                (4, 20),
+                OverscanMargins {
+                    top: 8,
+                    bottom: 30,
+                    left: 0,
+                    right: 0
+                },
+            )
+        );
+        assert_eq!(
+            (
+                app.cursor_row,
+                app.cursor_col,
+                app.scroll_offset,
+                app.view_offsets.hscroll,
+                app.user_scrolled
+            ),
+            state
+        );
+        assert_eq!(state.2, 2, "interior raw source-line origin");
+        assert_eq!(with.cursor(), zero.cursor());
+        assert_eq!(app.editor_state.document.rope().to_bytes(), bytes);
+        assert_eq!(app.editor_state.document.revision(), revision);
+    }
+
     // mutant: omit admit_truncating_overscan at the end of render_frame.
     // traceability: untraced - OSC-P3-01 exact clipped truncating vertical admission (EX-386).
     #[test]
