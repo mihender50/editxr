@@ -513,15 +513,48 @@ mod tests {
         Ok(())
     }
 
+    fn assert_valid_stream(
+        bytes: &[u8],
+        placement: (u32, u32, u16, u16),
+        chunk_lens: &[usize],
+        payload: &[u8],
+    ) {
+        let (image_id, placement_id, cols, rows) = placement;
+        assert_eq!(
+            verify_chunk_boundary_stream(
+                bytes,
+                image_id,
+                placement_id,
+                cols,
+                rows,
+                chunk_lens,
+                payload,
+            ),
+            Ok(()),
+            "original stream must pass before corruption"
+        );
+    }
+
+    fn assert_diagnostic(result: Result<(), String>, prefix: &str, context: &str) {
+        let error = result.expect_err(context);
+        assert!(
+            error.starts_with(prefix),
+            "{context}: expected {prefix}, got {error}"
+        );
+    }
+
     fn assert_corrupted_streams_rejected(image_id: u32, placement_id: u32, cols: u16, rows: u16) {
+        let placement = (image_id, placement_id, cols, rows);
         let valid_6145 = transmit_png(image_id, placement_id, cols, rows, &vec![0u8; 6145]);
         let expected_6145 = expected_zero_base64(8194, b"==");
+        assert_valid_stream(&valid_6145, placement, &[4096, 4096, 4], &expected_6145);
         let last_cmd_start = valid_6145
             .windows(3)
             .rposition(|w| w == [ESC, b'_', b'G'])
             .expect("6145 stream has a final command");
         let dropped_final = &valid_6145[..last_cmd_start];
-        assert!(
+        // Original count rejects before keys; shortened count reaches final keys.
+        assert_diagnostic(
             verify_chunk_boundary_stream(
                 dropped_final,
                 image_id,
@@ -530,11 +563,11 @@ mod tests {
                 rows,
                 &[4096, 4096, 4],
                 &expected_6145,
-            )
-            .is_err(),
-            "oracle must reject a stream with its final chunk dropped"
+            ),
+            "chunk count mismatch:",
+            "oracle must reject a stream with its final chunk dropped",
         );
-        assert!(
+        assert_diagnostic(
             verify_chunk_boundary_stream(
                 dropped_final,
                 image_id,
@@ -543,18 +576,19 @@ mod tests {
                 rows,
                 &[4096, 4096],
                 &expected_6145,
-            )
-            .is_err(),
-            "oracle must reject a truncated stream even with shortened expected chunk count"
+            ),
+            "chunk 1 keys mismatch:",
+            "oracle must reject a truncated stream even with shortened expected chunk count",
         );
 
         let valid_6144 = transmit_png(image_id, placement_id, cols, rows, &vec![0u8; 6144]);
         let expected_6144 = expected_zero_base64(8192, b"");
+        assert_valid_stream(&valid_6144, placement, &[4096, 4096], &expected_6144);
         let mut non_terminal_final = valid_6144;
         let m0_pos =
             find_subslice(&non_terminal_final, b"m=0;").expect("6144 stream has terminal m=0;");
         non_terminal_final[m0_pos + 2] = b'1';
-        assert!(
+        assert_diagnostic(
             verify_chunk_boundary_stream(
                 &non_terminal_final,
                 image_id,
@@ -563,18 +597,20 @@ mod tests {
                 rows,
                 &[4096, 4096],
                 &expected_6144,
-            )
-            .is_err(),
-            "oracle must reject m=1 on the final chunk"
+            ),
+            "chunk 1 keys mismatch:",
+            "oracle must reject m=1 on the final chunk",
         );
 
         let mut trailing_empty = transmit_png(image_id, placement_id, cols, rows, &vec![0u8; 3072]);
         let expected_3072 = expected_zero_base64(4096, b"");
+        assert_valid_stream(&trailing_empty, placement, &[4096], &expected_3072);
         let m0_3072 =
             find_subslice(&trailing_empty, b",m=0;").expect("3072 stream has single-command m=0;");
         trailing_empty[m0_3072 + 3] = b'1';
+        // Framing and keys pass, so this control reaches the empty payload check.
         trailing_empty.extend_from_slice(b"\x1b_Gm=0;\x1b\\");
-        assert!(
+        assert_diagnostic(
             verify_chunk_boundary_stream(
                 &trailing_empty,
                 image_id,
@@ -583,19 +619,20 @@ mod tests {
                 rows,
                 &[4096, 0],
                 &expected_3072,
-            )
-            .is_err(),
-            "oracle must reject an empty trailing m=0 command"
+            ),
+            "chunk 1 has empty payload",
+            "oracle must reject an empty trailing m=0 command",
         );
 
         let mut bad_padding = transmit_png(image_id, placement_id, cols, rows, &vec![0u8; 3071]);
         let expected_3071 = expected_zero_base64(4095, b"=");
+        assert_valid_stream(&bad_padding, placement, &[4096], &expected_3071);
         let pad_pos = bad_padding
             .iter()
             .rposition(|&b| b == b'=')
             .expect("3071 stream has = padding");
         bad_padding[pad_pos] = b'A';
-        assert!(
+        assert_diagnostic(
             verify_chunk_boundary_stream(
                 &bad_padding,
                 image_id,
@@ -604,9 +641,9 @@ mod tests {
                 rows,
                 &[4096],
                 &expected_3071,
-            )
-            .is_err(),
-            "oracle must reject corrupted Base64 padding"
+            ),
+            "concatenated payload mismatch:",
+            "oracle must reject corrupted Base64 padding",
         );
     }
 
