@@ -796,7 +796,7 @@ mod tests {
             discover_live_socket_in(&dir, false, uid).expect("discover single live with clone");
         assert_eq!(found_path, live_path);
 
-        // FMA-01: after the duplicate fd is also closed, the stale inode returns ECONNREFUSED
+        // FMA-01: after the duplicate fd is also closed, connecting to the stale socket fails
         // and discovery still returns only the live owned socket.
         drop(inherited_clone);
         UnixStream::connect(&stale_path).expect_err("dropped stale must refuse connect");
