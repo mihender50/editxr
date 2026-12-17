@@ -678,7 +678,7 @@ fn ok() {
 }
 
 // traceability: untraced - EGF-P3-01 (#1350) source-tripwire fixtures for test environment-lock hygiene, not a product feature.
-// mutant: restore the call-only is_call gate in scan_source, ignoring bare assignment values after an env glob.
+// mutant: restore the call-only is_call gate in scan_source, ignoring bare assignment values after an env glob. Or widen assignment-value context to include LParen.
 #[test]
 fn scan_catches_glob_mutator_function_values_and_retains_exclusions() {
     for glob in [
@@ -708,12 +708,17 @@ fn scan_catches_glob_mutator_function_values_and_retains_exclusions() {
         ),
         vec![finding(1, "set_var"), finding(2, "set_var")]
     );
+    // EAX-P3-01: bare argument values remain outside this source-token tripwire's
+    // advertised assignment/call coverage; these source strings are never executed.
     let controls = r##"
 use std::env::*;
 fn set_var() {}
 fn remove_var() {}
 fn set_current_dir() {}
 fn ok(mut lock: editxr_testkit::ProcessEnvLock) {
+    consume(set_var);
+    consume(remove_var);
+    consume(set_current_dir);
     let a = lock.set_var;
     let b = lock.remove_var;
     let c = lock.set_current_dir;
