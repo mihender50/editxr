@@ -310,7 +310,22 @@ fn claude_mcp_policy_applied() {
     assert_eq!(err_code, ApplicationErrorCode::CapabilityDenied.code());
 }
 
+fn assert_headless_control_message(payload: &(dyn std::any::Any + Send), expected: &str) {
+    let message = if let Some(message) = payload.downcast_ref::<String>() {
+        message.as_str()
+    } else if let Some(message) = payload.downcast_ref::<&str>() {
+        message
+    } else {
+        panic!("headless control produced a non-string panic payload");
+    };
+    assert!(
+        message.contains(expected),
+        "headless control rejected for an unrelated reason: {message:?}; expected {expected:?}"
+    );
+}
+
 // traceability: F-020-EVT-02 - exit success and JSON degradation are independent; exact ordered history retains session metadata.
+// mutant: HCD-M1/M2/M3 replace each control's expected diagnostic with a wrong marker; assertion-sensitivity evidence only.
 #[test]
 fn claude_headless_task_normalization() {
     // F-020-EVT-02: Normalizes completion result for headless tasks
@@ -414,33 +429,51 @@ fn claude_headless_task_normalization() {
             {
                 let mut corrupted = captured.clone();
                 corrupted.success = !expected.success;
-                assert!(std::panic::catch_unwind(|| validate_result_and_history(
-                    &corrupted,
-                    &expected,
-                    &captured_history,
-                    &expected_history
-                ))
-                .is_err());
+                let panic = std::panic::catch_unwind(|| {
+                    validate_result_and_history(
+                        &corrupted,
+                        &expected,
+                        &captured_history,
+                        &expected_history,
+                    );
+                })
+                .expect_err("flipped success must be rejected");
+                assert_headless_control_message(
+                    panic.as_ref(),
+                    "matrix result must match independent expectation",
+                );
             }
             let mut missing_session = captured.clone();
             missing_session.vendor_session = None;
-            assert!(std::panic::catch_unwind(|| validate_result_and_history(
-                &missing_session,
-                &expected,
-                &captured_history,
-                &expected_history
-            ))
-            .is_err());
+            let panic = std::panic::catch_unwind(|| {
+                validate_result_and_history(
+                    &missing_session,
+                    &expected,
+                    &captured_history,
+                    &expected_history,
+                );
+            })
+            .expect_err("missing vendor session must be rejected");
+            assert_headless_control_message(
+                panic.as_ref(),
+                "matrix result must match independent expectation",
+            );
             if captured_history.len() > 1 {
                 let mut stale_history = captured_history.clone();
                 stale_history[0] = captured.clone();
-                assert!(std::panic::catch_unwind(|| validate_result_and_history(
-                    &captured,
-                    &expected,
-                    &stale_history,
-                    &expected_history
-                ))
-                .is_err());
+                let panic = std::panic::catch_unwind(|| {
+                    validate_result_and_history(
+                        &captured,
+                        &expected,
+                        &stale_history,
+                        &expected_history,
+                    );
+                })
+                .expect_err("stale history must be rejected");
+                assert_headless_control_message(
+                    panic.as_ref(),
+                    "complete ordered history must be retained",
+                );
             }
         }
     }
