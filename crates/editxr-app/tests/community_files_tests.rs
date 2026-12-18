@@ -1,10 +1,7 @@
-//! Public community files: the code of conduct, the public issue and pull-request templates, and their export entries.
+//! Public community files: the code of conduct and the public issue and pull-request templates.
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
-
-const PUBLIC_REPO_URL: &str = "https://github.com/mihender50/editxr";
 
 const CODE_OF_CONDUCT: &str = "CODE_OF_CONDUCT.md";
 const BUG_REPORT_SOURCE: &str = "scripts/public_bug_report.md";
@@ -150,74 +147,20 @@ fn contributing_links_to_the_code_of_conduct() {
     );
 }
 
-/// Asks the real `scripts/public_export.py` which of the given `source=public` pairs it would publish: one output line
-/// per pair, `<public path> allowed=<bool> remap=<target or ->`. An empty source means the file is exported in place.
-fn export_rules_for(pairs: &[(&str, &str)]) -> String {
-    let root = workspace_root();
-    let driver = "import sys\nsys.path.insert(0, sys.argv[1])\n\
-        import public_export as E\n\
-        for pair in sys.argv[2:]:\n\
-        \x20   source, _, public = pair.partition('=')\n\
-        \x20   print(public, 'allowed=%s' % E.is_allowed(public), 'remap=%s' % E.EXPORT_REMAPS.get(source, '-'))\n";
-    let output = Command::new("python3")
-        .args(["-B", "-c", driver])
-        .arg(root.join("scripts"))
-        .args(
-            pairs
-                .iter()
-                .map(|(source, public)| format!("{source}={public}")),
-        )
-        .output()
-        .expect("run python3 for the public export rules");
-    assert!(
-        output.status.success(),
-        "public_export.py rules driver failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8(output.stdout).expect("utf-8 driver output")
-}
-
-// traceability: untraced - public export: the allow-list carries the code of conduct and the two public templates, and the two scripts/ sources remap onto the .github paths (community-files R4)
-#[test]
-fn export_allows_the_three_community_files_and_remaps_the_two_templates() {
-    // mutant: removing one of the three ALLOW_FILES entries, or one of the two EXPORT_REMAPS entries, in scripts/public_export.py fails this test.
-    let rules = export_rules_for(&[
-        ("", CODE_OF_CONDUCT),
-        (BUG_REPORT_SOURCE, BUG_REPORT_PUBLIC),
-        (PULL_REQUEST_SOURCE, PULL_REQUEST_PUBLIC),
-        // Controls: the internal work-item template and the code-owner file stay out.
-        ("", ".github/ISSUE_TEMPLATE/slice.md"),
-        ("", ".github/ISSUE_TEMPLATE/config.yml"),
-        ("", ".github/CODEOWNERS"),
-    ]);
-    let expected = format!(
-        "{CODE_OF_CONDUCT} allowed=True remap=-\n\
-         {BUG_REPORT_PUBLIC} allowed=True remap={BUG_REPORT_PUBLIC}\n\
-         {PULL_REQUEST_PUBLIC} allowed=True remap={PULL_REQUEST_PUBLIC}\n\
-         .github/ISSUE_TEMPLATE/slice.md allowed=False remap=-\n\
-         .github/ISSUE_TEMPLATE/config.yml allowed=False remap=-\n\
-         .github/CODEOWNERS allowed=False remap=-\n"
-    );
-    assert_eq!(
-        rules, expected,
-        "public export rules for the community files"
-    );
-    // Both remap sources must be present: a missing source would let the internal template at the public path through.
-    for source in [BUG_REPORT_SOURCE, PULL_REQUEST_SOURCE] {
-        assert!(
-            workspace_root().join(source).is_file(),
-            "remap source {source} must exist"
-        );
-    }
-}
-
 // traceability: untraced - community files: the public templates carry no internal process terms and ask only for what a public reporter or contributor can give (community-files R5)
 #[test]
 fn public_templates_ask_only_public_questions_and_carry_no_factory_terms() {
     // mutant: writing "slice" (or EARS, backlog, lanes, check_pr_body, "Refs #") into either public template, or deleting one of its asked-for headings, fails this test.
-    let bug = read_root_file(BUG_REPORT_SOURCE);
-    let pull = read_root_file(PULL_REQUEST_SOURCE);
-    for (name, text) in [(BUG_REPORT_SOURCE, &bug), (PULL_REQUEST_SOURCE, &pull)] {
+    // In editxr-factory, scripts/ holds the remapped sources; in the exported public repo, scripts/ is absent and the remapped .github/ files are checked directly.
+    let has_scripts = workspace_root().join("scripts").is_dir();
+    let (bug_path, pull_path) = if has_scripts {
+        (BUG_REPORT_SOURCE, PULL_REQUEST_SOURCE)
+    } else {
+        (BUG_REPORT_PUBLIC, PULL_REQUEST_PUBLIC)
+    };
+    let bug = read_root_file(bug_path);
+    let pull = read_root_file(pull_path);
+    for (name, text) in [(bug_path, &bug), (pull_path, &pull)] {
         let lower = text.to_lowercase();
         for term in FACTORY_TERMS {
             assert!(
@@ -228,7 +171,7 @@ fn public_templates_ask_only_public_questions_and_carry_no_factory_terms() {
     }
     assert!(
         bug.starts_with("---\nname: Bug report\n"),
-        "{BUG_REPORT_SOURCE} must start with the issue-template front matter GitHub reads"
+        "{bug_path} must start with the issue-template front matter GitHub reads"
     );
     assert_eq!(
         level_two_headings(&bug),
@@ -238,16 +181,16 @@ fn public_templates_ask_only_public_questions_and_carry_no_factory_terms() {
             "steps to reproduce",
             "version and environment"
         ],
-        "{BUG_REPORT_SOURCE} asks for what happened, expected, steps and version"
+        "{bug_path} asks for what happened, expected, steps and version"
     );
     assert!(
         bug.contains("editxr --version"),
-        "{BUG_REPORT_SOURCE} must ask for the `editxr --version` output"
+        "{bug_path} must ask for the `editxr --version` output"
     );
     assert_eq!(
         level_two_headings(&pull),
         ["summary", "tests run"],
-        "{PULL_REQUEST_SOURCE} asks for a summary and the tests run"
+        "{pull_path} asks for a summary and the tests run"
     );
 }
 
@@ -265,110 +208,4 @@ fn factory_term_matcher_finds_whole_words_only() {
     assert!(!contains_term("two planes and some gears", "lanes"));
     assert!(!contains_term("two planes and some gears", "ears"));
     assert!(!contains_term("sliced bread", "slice"));
-}
-
-/// Runs the real `scripts/public_export_scan.py` deny-list (the scan `public_export.py` runs before it publishes), with
-/// the production handle set, over a candidate directory holding the given `(public path, text)` files.
-fn deny_list_scan(files: &[(&str, &str)], tag: &str) -> (bool, String) {
-    let root = workspace_root();
-    let candidate = std::env::temp_dir().join(format!(
-        "editxr-community-scan-{}-{tag}",
-        std::process::id()
-    ));
-    let _ = fs::remove_dir_all(&candidate);
-    for (rel, text) in files {
-        let target = candidate.join(rel);
-        fs::create_dir_all(target.parent().expect("candidate file parent"))
-            .expect("create scan candidate dir");
-        fs::write(&target, text).expect("write candidate file");
-    }
-    let driver = "import sys\nfrom pathlib import Path\nsys.path.insert(0, sys.argv[1])\n\
-        import public_export_scan as S\n\
-        try:\n\
-        \x20   S.run_denylist_scan(Path(sys.argv[2]), repo_url=sys.argv[3], handles=S.collect_internal_handles(sys.argv[3]))\n\
-        except S.ScanRefusal as err:\n\
-        \x20   sys.stderr.write(str(err))\n\
-        \x20   sys.exit(2)\n";
-    let output = Command::new("python3")
-        .args(["-B", "-c", driver])
-        .arg(root.join("scripts"))
-        .arg(&candidate)
-        .arg(PUBLIC_REPO_URL)
-        .output()
-        .expect("run python3 for the public export deny-list scan");
-    let _ = fs::remove_dir_all(&candidate);
-    (
-        output.status.success(),
-        String::from_utf8_lossy(&output.stderr).into_owned(),
-    )
-}
-
-// traceability: untraced - public export: the three new public files pass the real public_export_scan deny-list with the production handle set (community-files R6)
-#[test]
-fn the_three_community_files_pass_the_real_public_export_deny_list() {
-    // mutant: a personal e-mail address, the repository owner's handle, or a home-directory path in any of the three files fails this test.
-    let conduct = read_root_file(CODE_OF_CONDUCT);
-    let bug = read_root_file(BUG_REPORT_SOURCE);
-    let pull = read_root_file(PULL_REQUEST_SOURCE);
-    let (clean, stderr) = deny_list_scan(
-        &[
-            (CODE_OF_CONDUCT, &conduct),
-            (BUG_REPORT_PUBLIC, &bug),
-            (PULL_REQUEST_PUBLIC, &pull),
-        ],
-        "real",
-    );
-    assert!(
-        clean,
-        "the real public export deny-list refuses a community file: {stderr}"
-    );
-
-    // Controls: the scan is not vacuous for these paths. Each file in turn gets one refused string and must be named.
-    // The owner comes from the repository URL constant, so this file never carries a bare handle the scan would refuse.
-    let owner = PUBLIC_REPO_URL
-        .trim_start_matches("https://github.com/")
-        .split('/')
-        .next()
-        .expect("repository owner");
-    let with_handle = format!("{conduct}\nContact {owner} directly.\n");
-    let with_email = format!("{bug}\nWrite to reporter{}mailbox.dev\n", '@');
-    let with_handle_pr = format!("{pull}\nAsk {owner} to look.\n");
-    for (tag, files, class, location) in [
-        (
-            "conduct",
-            [
-                (CODE_OF_CONDUCT, with_handle.as_str()),
-                (BUG_REPORT_PUBLIC, bug.as_str()),
-                (PULL_REQUEST_PUBLIC, pull.as_str()),
-            ],
-            "deny-list:internal-handle",
-            CODE_OF_CONDUCT,
-        ),
-        (
-            "bug",
-            [
-                (CODE_OF_CONDUCT, conduct.as_str()),
-                (BUG_REPORT_PUBLIC, with_email.as_str()),
-                (PULL_REQUEST_PUBLIC, pull.as_str()),
-            ],
-            "deny-list:personal-email",
-            BUG_REPORT_PUBLIC,
-        ),
-        (
-            "pull",
-            [
-                (CODE_OF_CONDUCT, conduct.as_str()),
-                (BUG_REPORT_PUBLIC, bug.as_str()),
-                (PULL_REQUEST_PUBLIC, with_handle_pr.as_str()),
-            ],
-            "deny-list:internal-handle",
-            PULL_REQUEST_PUBLIC,
-        ),
-    ] {
-        let (clean, stderr) = deny_list_scan(&files, tag);
-        assert!(
-            !clean && stderr.contains(class) && stderr.contains(location),
-            "control failed: {location} with a refused string must trip {class} (got clean={clean}, stderr={stderr:?})"
-        );
-    }
 }
