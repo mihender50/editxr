@@ -167,6 +167,57 @@ fn make_insert_tx(
     }
 }
 
+fn assert_read_only_snapshot_field_controls(before: &PreservedStateSnapshot) {
+    // RPC-P3-01: passing populated history is the baseline for isolated controls.
+    assert_eq!(verify_preserved_snapshot(before, before), Ok(()));
+
+    let mut wrong_bytes = before.clone();
+    wrong_bytes.bytes.push(b'!');
+    assert_eq!(
+        verify_preserved_snapshot(&wrong_bytes, before),
+        Err("canonical bytes changed across read-only denial".into())
+    );
+
+    let mut wrong_revision = before.clone();
+    wrong_revision.revision = before.revision.next();
+    assert_eq!(
+        verify_preserved_snapshot(&wrong_revision, before),
+        Err("revision changed across read-only denial".into())
+    );
+
+    let mut wrong_saved_revision = before.clone();
+    wrong_saved_revision.saved_revision = before.saved_revision.next();
+    assert_eq!(
+        verify_preserved_snapshot(&wrong_saved_revision, before),
+        Err("saved revision changed across read-only denial".into())
+    );
+
+    let mut wrong_anchors = before.clone();
+    let _ = wrong_anchors.anchors.insert_anchor(Anchor {
+        id: AnchorId("oracle-control-extra".into()),
+        affinity: editxr_document::Affinity::After,
+        position: LogicalPosition::ByteOffset(0),
+    });
+    assert_eq!(
+        verify_preserved_snapshot(&wrong_anchors, before),
+        Err("anchors changed across read-only denial".into())
+    );
+
+    let mut wrong_document_key = before.clone();
+    wrong_document_key.document_key = None;
+    assert_eq!(
+        verify_preserved_snapshot(&wrong_document_key, before),
+        Err("document or path identity changed across read-only denial".into())
+    );
+
+    let mut wrong_path_key = before.clone();
+    wrong_path_key.path_key = None;
+    assert_eq!(
+        verify_preserved_snapshot(&wrong_path_key, before),
+        Err("document or path identity changed across read-only denial".into())
+    );
+}
+
 fn assert_read_only_denial_preserves_populated_redo_branch() {
     let mut state = make_test_state("Alpha", false);
     let first_tx = make_insert_tx(
@@ -239,6 +290,8 @@ fn assert_read_only_denial_preserves_populated_redo_branch() {
         "read-only denial must preserve full state including redo history"
     );
 
+    assert_read_only_snapshot_field_controls(&before);
+
     // Test-local negative control: clearing the redo branch while keeping bytes and
     // revision identical must be rejected by the same preservation oracle.
     let mut cleared_redo = before.clone();
@@ -269,6 +322,7 @@ fn assert_read_only_denial_preserves_populated_redo_branch() {
 
 // traceability: F-042-UNW-01 - Read-only rejection preserves canonical bytes, revision, identity, anchors, and populated undo/redo history so redo succeeds after read-only is disabled.
 // mutant: clear the redo branch on a denied read-only agent edit while keeping bytes and revision unchanged (rejected by verify_preserved_snapshot).
+// mutant: replace each isolated snapshot control diagnostic (and passing baseline expectation) with a wrong marker; assertion-sensitivity evidence only.
 #[test]
 fn read_only_failed_preconditions_preserves_canonical_state() {
     // F-042-UNW-01: If Read-Only Mode cannot complete its preconditions or
