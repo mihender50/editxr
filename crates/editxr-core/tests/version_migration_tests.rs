@@ -182,18 +182,29 @@ fn assert_corrupted_recovery_results_rejected(
     older_minor: SchemaVersion,
     newer_minor: SchemaVersion,
 ) {
+    let coordinator = MigrationCoordinator::new();
     let want_incompatible = ExpectedRecoveryCompat::Incompatible {
         version: newer_minor,
         current,
     };
 
+    assert_eq!(
+        validate_recovery_compat(
+            &coordinator.check_recovery_version(newer_minor),
+            &want_incompatible,
+        ),
+        Ok(())
+    );
+
     let misclassified_migratable = CompatibilityStatus::Migratable {
         from: newer_minor,
         to: current,
     };
+    let diagnostic = validate_recovery_compat(&misclassified_migratable, &want_incompatible)
+        .expect_err("validator must reject future version misclassified as Migratable");
     assert!(
-        validate_recovery_compat(&misclassified_migratable, &want_incompatible).is_err(),
-        "validator must reject 1.1 misclassified as Migratable"
+        diagnostic.starts_with("unexpected compatibility variant"),
+        "{diagnostic}"
     );
 
     let wrong_rejected_version = CompatibilityStatus::Incompatible {
@@ -202,9 +213,11 @@ fn assert_corrupted_recovery_results_rejected(
             "recovery journal version {newer_minor} exceeds supported version {current}"
         ),
     };
+    let diagnostic = validate_recovery_compat(&wrong_rejected_version, &want_incompatible)
+        .expect_err("validator must reject Incompatible carrying the wrong supplied version");
     assert!(
-        validate_recovery_compat(&wrong_rejected_version, &want_incompatible).is_err(),
-        "validator must reject Incompatible carrying the wrong supplied version"
+        diagnostic.starts_with("incompatible version mismatch"),
+        "{diagnostic}"
     );
 
     let non_recovery_reason = CompatibilityStatus::Incompatible {
@@ -213,43 +226,70 @@ fn assert_corrupted_recovery_results_rejected(
             "config schema version {newer_minor} is newer than supported version {current}"
         ),
     };
+    let diagnostic = validate_recovery_compat(&non_recovery_reason, &want_incompatible)
+        .expect_err("validator must reject Incompatible without a recovery-specific reason");
     assert!(
-        validate_recovery_compat(&non_recovery_reason, &want_incompatible).is_err(),
-        "validator must reject Incompatible without a recovery-specific reason"
+        diagnostic.starts_with("incompatible reason is not recovery-specific"),
+        "{diagnostic}"
     );
 
     let empty_reason = CompatibilityStatus::Incompatible {
         version: newer_minor,
         reason: String::new(),
     };
+    let diagnostic = validate_recovery_compat(&empty_reason, &want_incompatible)
+        .expect_err("validator must reject Incompatible with an empty reason");
     assert!(
-        validate_recovery_compat(&empty_reason, &want_incompatible).is_err(),
-        "validator must reject Incompatible with an empty reason"
+        diagnostic.starts_with("incompatible reason must be non-empty"),
+        "{diagnostic}"
+    );
+
+    assert_eq!(
+        validate_recovery_compat(
+            &coordinator.check_recovery_version(older_minor),
+            &ExpectedRecoveryCompat::Migratable {
+                from: older_minor,
+                to: current,
+            },
+        ),
+        Ok(())
     );
 
     let wrong_migratable_from = CompatibilityStatus::Migratable {
         from: SchemaVersion::new(0, 0),
         to: current,
     };
+    let diagnostic = validate_recovery_compat(
+        &wrong_migratable_from,
+        &ExpectedRecoveryCompat::Migratable {
+            from: older_minor,
+            to: current,
+        },
+    )
+    .expect_err("validator must reject Migratable with mismatched from version");
     assert!(
+        diagnostic.starts_with("migratable bounds mismatch"),
+        "{diagnostic}"
+    );
+
+    assert_eq!(
         validate_recovery_compat(
-            &wrong_migratable_from,
-            &ExpectedRecoveryCompat::Migratable {
-                from: older_minor,
-                to: current,
-            },
-        )
-        .is_err(),
-        "validator must reject Migratable with mismatched from version"
+            &coordinator.check_recovery_version(current),
+            &ExpectedRecoveryCompat::Current,
+        ),
+        Ok(())
     );
 
     let current_as_migratable = CompatibilityStatus::Migratable {
         from: current,
         to: current,
     };
+    let diagnostic =
+        validate_recovery_compat(&current_as_migratable, &ExpectedRecoveryCompat::Current)
+            .expect_err("validator must reject Current misclassified as Migratable");
     assert!(
-        validate_recovery_compat(&current_as_migratable, &ExpectedRecoveryCompat::Current).is_err(),
-        "validator must reject Current misclassified as Migratable"
+        diagnostic.starts_with("unexpected compatibility variant"),
+        "{diagnostic}"
     );
 }
 
