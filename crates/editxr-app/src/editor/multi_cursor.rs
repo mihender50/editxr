@@ -4,8 +4,7 @@
 use editxr_core::command::{CursorByteRange, MultiCursorError};
 use editxr_core::history::HistoryIntent;
 use editxr_core::markdown_projection::{
-    caret_screen_col, next_char_boundary, next_cluster_boundary, prev_char_boundary,
-    prev_cluster_boundary,
+    caret_screen_col, next_cluster_boundary, prev_char_boundary, prev_cluster_boundary,
 };
 use editxr_core::reducer::{
     build_multi_cursor_semantic_edit, post_multi_cursor_offsets, validate_multi_cursor_ranges,
@@ -1104,7 +1103,7 @@ impl EditorApp {
         let (row, col) = self.mc_row_col_for_offset(offset);
         let start = if col > 0 {
             let line = self.mc_line_without_terminator(row);
-            let prev_col = prev_char_boundary(&line, col);
+            let prev_col = prev_cluster_boundary(&line, col);
             offset.saturating_sub(col - prev_col)
         } else if row > 0 {
             let prev_line_start = self.editor_state.document.rope().byte_of_row(row - 1);
@@ -1128,7 +1127,7 @@ impl EditorApp {
         let (row, col) = self.mc_row_col_for_offset(offset);
         let line = self.mc_line_without_terminator(row);
         let end = if col < line.len() {
-            let next_col = next_char_boundary(&line, col);
+            let next_col = next_cluster_boundary(&line, col);
             offset + (next_col - col)
         } else if row + 1 < self.line_count() {
             self.editor_state.document.rope().byte_of_row(row + 1)

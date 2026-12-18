@@ -35,7 +35,7 @@
 //! split a character or index past the end; the history keys also clear it.
 
 use editxr_core::context_menu::{resolve_semantic_context_at, ContextActionId, SemanticContext};
-use editxr_core::markdown_projection::{next_char_boundary, prev_char_boundary};
+use editxr_core::markdown_projection::{next_cluster_boundary, prev_char_boundary};
 use editxr_core::task_list::{toggle_task_line, TaskState};
 
 use super::{
@@ -364,10 +364,11 @@ impl EditorApp {
         let line = self.current_line_content();
         let col = self.cursor_col.min(line.len());
         let width = if col < line.len() {
-            // One CHARACTER, not one byte: a range that ends inside a
-            // multi-byte character is refused by the document layer, so Delete
-            // over `é` would otherwise do nothing, as Backspace once did.
-            next_char_boundary(&line, col) - col
+            // One grapheme CLUSTER, the span the Right arrow crosses, never one
+            // byte or one scalar: a range that ends inside a multi-byte character
+            // is refused by the document layer, and a scalar would leave a
+            // fragment of an emoji or a base letter without its accent.
+            next_cluster_boundary(&line, col) - col
         } else if self.cursor_row + 1 < self.line_count() {
             let raw = self
                 .editor_state

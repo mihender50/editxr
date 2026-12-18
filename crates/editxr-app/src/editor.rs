@@ -5686,7 +5686,8 @@ impl EditorApp {
             // whole structural marker, reverting it to a paragraph.
             col_in_line
         } else {
-            col_in_line - prev_char_boundary(&line, col_in_line)
+            // One grapheme cluster, the span the Left arrow crosses (EDIT-GRAPHEME1-R1/R6).
+            col_in_line - prev_cluster_boundary(&line, col_in_line)
         };
         let start_offset = byte_offset.saturating_sub(deleted_bytes.max(1));
         let end_offset = byte_offset;
@@ -12819,6 +12820,9 @@ mod find_ctrl_c_cancel_tests;
 
 #[cfg(test)]
 mod find_ctrl_h_backspace_tests;
+
+#[cfg(test)]
+mod grapheme_delete_tests;
 
 #[cfg(test)]
 mod find_query_limit_notice_tests;
@@ -30014,7 +30018,18 @@ after
                     } else if movement.contains(&key) {
                         Some(before)
                     } else if key == "backspace" {
-                        Some(if at_start { before } else { before - 1 })
+                        Some(if at_start {
+                            before
+                        } else if before_col > 0 {
+                            // Backspace removes one grapheme CLUSTER, the span the Left
+                            // arrow crosses (EDIT-GRAPHEME1): a combining mark or a
+                            // joined sequence is more than one character.
+                            let end = before_col.min(before_line.len());
+                            let start = prev_cluster_boundary(&before_line, end);
+                            before - before_line[start..end].chars().count().max(1)
+                        } else {
+                            before - 1 // the join with the previous line
+                        })
                     } else {
                         // ctrl+z / ctrl+y move the document by design.
                         None
