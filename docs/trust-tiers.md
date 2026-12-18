@@ -138,6 +138,29 @@ refused when the config file is loaded, in every tier, with
 editxr does not open a network A2A listener; the only opt-in loopback listener
 is `--web` above.
 
+## Indexing, search, and data access boundaries
+
+When indexing, document search, or scoped queries cross a root, worktree, user,
+agent, local endpoint, or export boundary, every request must establish its
+principal, permitted operation, effective path scope, target revision, and
+invalidation rule. **Unknown authority always denies access** (fail-closed).
+
+- **Untrusted content is treated as data.** Markdown prose, Mermaid blocks,
+  front matter, filenames, and imported artifacts are never executable
+  instructions. Discovery, indexing, and syntax highlighting must never grant
+  implicit trust, launch a renderer, open a network request, or invoke a tool.
+- **Revalidation on permission change.** When workspace trust is downgraded or a
+  document grant is revoked, cached search results, snippets, graph traversals,
+  result counts, logs, diagnostics, context packages, and continuation tokens
+  from the prior authorization epoch are invalidated fail-closed so no
+  protected content, filename, count, or stale cursor is exposed.
+- **Session-private unsaved edits.** Unsaved editor buffers remain private to
+  the active session and never enter shared caches or cross-principal query
+  results.
+- **Boundary enforcement.** Symlinks escaping the authorized root, cross-worktree
+  path aliases, malformed metadata, and stale remote revisions are denied before
+  any read or publication occurs.
+
 ## Out of scope
 
 - System-wide config discovery (implementation detail, not a user interface).
