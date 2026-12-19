@@ -40,6 +40,72 @@ fn make_doc_state(content: &str, target_rev: u64) -> (DocumentState, AnchorTable
     (doc, anchors)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RejectionStage {
+    PrepareRejected,
+    PublishedBytesMismatch,
+}
+
+impl RejectionStage {
+    fn expected_prefix(self, offset: usize) -> String {
+        match self {
+            Self::PrepareRejected => format!("prepare rejected offset {offset}:"),
+            Self::PublishedBytesMismatch => {
+                format!("published bytes mismatch at offset {offset}:")
+            }
+        }
+    }
+
+    fn other(self) -> Self {
+        match self {
+            Self::PrepareRejected => Self::PublishedBytesMismatch,
+            Self::PublishedBytesMismatch => Self::PrepareRejected,
+        }
+    }
+}
+
+fn diagnostic_matches_stage(
+    result: &Result<(), String>,
+    expected_stage: RejectionStage,
+    offset: usize,
+) -> bool {
+    let prefix = expected_stage.expected_prefix(offset);
+    matches!(result, Err(err) if err.starts_with(&prefix))
+}
+
+fn assert_wrong_coordinate_control_stages(
+    case: &MultibyteContinuationCase,
+    insertion: &str,
+    controls: [(usize, &'static str); 3],
+) {
+    let label = case.label;
+    for ((off, kind), stage) in controls.into_iter().zip(case.control_stages) {
+        let actual = validate_continuation_round_trip(case, off, insertion);
+        let other = stage.other();
+        let sample = Err(format!("{} synthetic control", other.expected_prefix(off)));
+        for (res, exp, pos, tag) in [
+            (&actual, stage, off, "observed stage"),
+            (&sample, other, off, "other-stage baseline"),
+        ] {
+            assert!(
+                diagnostic_matches_stage(res, exp, pos),
+                "{label} ({kind}) {tag}: {res:?}"
+            );
+        }
+        for (res, exp, pos, tag) in [
+            (&actual, other, off, "interchanged stage"),
+            (&actual, stage, off + 1, "mismatched offset"),
+            (&Ok(()), stage, off, "non-error Ok"),
+            (&sample, stage, off, "synthetic wrong stage"),
+        ] {
+            assert!(
+                !diagnostic_matches_stage(res, exp, pos),
+                "{label} ({kind}) must reject {tag}: {res:?}"
+            );
+        }
+    }
+}
+
 struct MultibyteContinuationCase {
     label: &'static str,
     prefix: &'static str,
@@ -49,6 +115,7 @@ struct MultibyteContinuationCase {
     expected_cursor_col: usize,
     expected_source: &'static str,
     expected_continued: &'static str,
+    control_stages: [RejectionStage; 3],
 }
 
 fn validate_continuation_round_trip(
@@ -157,6 +224,7 @@ fn assert_multibyte_preamble_continuations() {
             expected_cursor_col: 4,
             expected_source: "界é\n  * é🙂\nTail\n",
             expected_continued: "界é\n  * é🙂\n  * \nTail\n",
+            control_stages: [RejectionStage::PublishedBytesMismatch; 3],
         },
         MultibyteContinuationCase {
             label: "indented ordered 9->10 after multibyte LF preamble",
@@ -167,6 +235,7 @@ fn assert_multibyte_preamble_continuations() {
             expected_cursor_col: 6,
             expected_source: "界é\n  9. é🙂\nTail\n",
             expected_continued: "界é\n  9. é🙂\n  10. \nTail\n",
+            control_stages: [RejectionStage::PublishedBytesMismatch; 3],
         },
     ];
 
@@ -212,26 +281,20 @@ fn assert_multibyte_preamble_continuations() {
             case.label
         );
 
-        // Corrupted-coordinate negative controls through the exact same validation helper:
-        // inserting at line.len() without the preamble or at scalar-count coordinates must fail.
-        for (wrong_offset, wrong_kind) in [
-            (local_byte_end, "line-local byte offset without preamble"),
-            (abs_scalar_end, "absolute scalar-count coordinate"),
-            (local_scalar_end, "line-local scalar-count coordinate"),
-        ] {
-            let err = validate_continuation_round_trip(case, wrong_offset, &insertion)
-                .expect_err("wrong coordinate space must be rejected by exact-byte oracle");
-            assert!(
-                err.contains("published bytes mismatch") || err.contains("prepare rejected"),
-                "{} ({wrong_kind} at {wrong_offset}) unexpected error: {err}",
-                case.label
-            );
-        }
+        assert_wrong_coordinate_control_stages(
+            case,
+            &insertion,
+            [
+                (local_byte_end, "line-local byte offset without preamble"),
+                (abs_scalar_end, "absolute scalar-count coordinate"),
+                (local_scalar_end, "line-local scalar-count coordinate"),
+            ],
+        );
     }
 }
 
 // traceability: F-037-UBI-01 - list continuation after a multibyte preamble commits at the absolute UTF-8 byte offset and replays through single-step undo and redo
-// mutant: build_list_continue_transaction anchors at line-local or scalar-count coordinates instead of cursor_byte_offset
+// mutant: diagnostic_matches_stage accepts either prepare-rejected or published-bytes-mismatch stage prefixes, or build_list_continue_transaction anchors at line-local/scalar-count coordinates
 #[test]
 fn list_editing_preserves_canonical_source_and_revision() {
     // F-037-UBI-01: The system shall implement List / Indentation Editing without
