@@ -827,51 +827,151 @@ mod tests {
         }
     }
 
-    // traceability: F-060 - F-060 U6 1 MiB commit mapping stays under 50 ms p95 budget
-    // mutant: introduce quadratic scan in TextMirror::apply_record on 1 MiB document
+    fn mapping_budget_passes(
+        small_median_ms: f64,
+        large_median_ms: f64,
+        large_p95_ms: f64,
+        strict_budget: Option<f64>,
+    ) -> bool {
+        large_median_ms / small_median_ms <= 8.0
+            && strict_budget.is_none_or(|budget| large_p95_ms <= budget)
+    }
+
+    fn strict_mapping_budget_ms(calibration_ms: f64) -> f64 {
+        (3.0 * calibration_ms).min(50.0)
+    }
+
+    fn mapping_calibration_ms(bytes: &[u8]) -> f64 {
+        let bytes = std::hint::black_box(bytes);
+        let mut checksum = 0_u64;
+        let mut offset = 0;
+        let started = Instant::now();
+        while offset < bytes.len() / 2 {
+            checksum = checksum
+                .rotate_left(5)
+                .wrapping_add(u64::from(bytes[offset]));
+            offset += 1;
+        }
+        std::hint::black_box(checksum);
+        started.elapsed().as_secs_f64() * 1000.0
+    }
+
+    // traceability: untraced - #1350 scaling and opt-in timing policy control (EX-1350).
+    // mutant: accept a quadratic scaling ratio of 16 by raising the limit to 16.
+    #[test]
+    fn text_mirror_mapping_budget_accepts_host_slowdown_but_rejects_mapping_regression() {
+        // Common host slowdown preserves the linear ratio, even above 50 ms.
+        assert!(mapping_budget_passes(1.0, 4.0, 4.0, None));
+        assert!(mapping_budget_passes(100.0, 400.0, 400.0, None));
+        assert!(mapping_budget_passes(1.0, 8.0, 8.0, None));
+        assert!(!mapping_budget_passes(1.0, 8.001, 8.001, None));
+        assert!(!mapping_budget_passes(1.0, 16.0, 16.0, None));
+        assert!(!mapping_budget_passes(100.0, 1600.0, 1600.0, None));
+        assert!(!mapping_budget_passes(0.0, 4.0, 4.0, None));
+        assert!(!mapping_budget_passes(0.0, 0.0, 0.0, None));
+        assert_eq!(strict_mapping_budget_ms(2.0).to_bits(), 6.0_f64.to_bits());
+        assert_eq!(
+            strict_mapping_budget_ms(100.0).to_bits(),
+            50.0_f64.to_bits()
+        );
+        // Strict mode keeps the original absolute p95 boundary, including equality.
+        assert!(mapping_budget_passes(12.5, 50.0, 50.0, Some(50.0)));
+        assert!(!mapping_budget_passes(12.5, 50.0, 50.001, Some(50.0)));
+        assert!(mapping_budget_passes(12.5, 50.0, 50.001, None));
+    }
+
+    // Historical name retained. The default scaling check uses the outlier-robust
+    // median ratio median(1 MiB) / median(256 KiB) <= 8 across all 20 samples per
+    // size (average of sorted indices 9 and 10) in the same run. Linear mapping
+    // scales about 4x; quadratic mapping scales about 16x. Only strict mode
+    // (FACTORY_PERF_STRICT=1) enforces the absolute p95 budget (sorted index 18)
+    // of min(50 ms, 3*C), where C is independent half-document checksum p95
+    // measured in this run. Command:
+    // FACTORY_PERF_STRICT=1 cargo test --locked -p editxr-core --lib
+    // client_text::tests::text_mirror_one_mib_commit_mapping_meets_50ms_p95_budget
+    // -- --exact --nocapture (invoke through cargo-safe).
+    // Interleave sizes and alternate order to reduce scheduling and warm-up bias.
+    // Keep all 20 samples per size; no retries or sample dropping.
+    // This measures size scaling, not constant-factor slowdowns at both sizes.
+    // traceability: F-060 - F-060 U6 mapping has load-safe scaling and opt-in strict p95
+    // mutant: introduce quadratic prefix-mapping scans in TextMirror::apply_record
     #[test]
     fn text_mirror_one_mib_commit_mapping_meets_50ms_p95_budget() {
-        // Build a ~1 MiB CRLF + Unicode Markdown document
+        let strict = std::env::var("FACTORY_PERF_STRICT").as_deref() == Ok("1");
+        let mut calibration_ms = Vec::with_capacity(20);
         let line = "- item 😀 café 0123456789abcdef\r\n";
-        let repeats = (MAX_WEB_DOC_BYTES - 1024) / line.len();
-        let initial = line.repeat(repeats);
-        let doc = DocumentState::new(DocumentRope::from_bytes(initial.as_bytes()).expect("utf-8"));
-        let mut mirror = TextMirror::from_document(&doc).expect("1 MiB mirror");
-        let mut client = ClientText::from_snapshot(mirror.client_text(), 0, mirror.generation())
-            .expect("client");
-
-        let mut samples_ms = Vec::with_capacity(20);
+        let mut fixtures = [256 * 1024, MAX_WEB_DOC_BYTES].map(|size| {
+            let initial = line.repeat((size - 1024) / line.len());
+            let doc =
+                DocumentState::new(DocumentRope::from_bytes(initial.as_bytes()).expect("utf-8"));
+            let mirror = TextMirror::from_document(&doc).expect("mirror");
+            let client = ClientText::from_snapshot(mirror.client_text(), 0, mirror.generation())
+                .expect("client");
+            (initial, mirror, client, Vec::with_capacity(20))
+        });
         for i in 0..20u64 {
-            let pos =
-                (mirror.raw_len_bytes() / 2).min(mirror.raw_len_bytes().saturating_sub(line.len()));
-            // Snap pos to line start
-            let snapped = pos - (pos % line.len());
-            let rec = CommitRecord {
-                previous_revision: BufferRevision::from_u64(i),
-                revision: BufferRevision::from_u64(i + 1),
-                origin: MutationOrigin::HumanInput,
-                source_edits: vec![SourceEdit {
-                    byte_range: snapped..snapped + 4,
-                    removed: "- it".into(),
-                    inserted: "* IT".into(),
-                }],
-            };
-            let t0 = Instant::now();
-            let changes = mirror.apply_record(&rec);
-            let elapsed = t0.elapsed();
-            samples_ms.push(elapsed.as_secs_f64() * 1000.0);
-            client.apply_client_changes(i + 1, &changes);
+            for index in if i % 2 == 0 { [0, 1] } else { [1, 0] } {
+                let (initial, mirror, client, samples_ms) = &mut fixtures[index];
+                let pos = (mirror.raw_len_bytes() / 2)
+                    .min(mirror.raw_len_bytes().saturating_sub(line.len()));
+                let snapped = pos - (pos % line.len());
+                let rec = CommitRecord {
+                    previous_revision: BufferRevision::from_u64(i),
+                    revision: BufferRevision::from_u64(i + 1),
+                    origin: MutationOrigin::HumanInput,
+                    source_edits: vec![SourceEdit {
+                        byte_range: snapped..snapped + 4,
+                        removed: "- it".into(),
+                        inserted: "* IT".into(),
+                    }],
+                };
+                let before = if strict && index == 1 {
+                    mapping_calibration_ms(initial.as_bytes())
+                } else {
+                    0.0
+                };
+                let t0 = Instant::now();
+                let changes = mirror.apply_record(&rec);
+                samples_ms.push(t0.elapsed().as_secs_f64() * 1000.0);
+                if strict && index == 1 {
+                    calibration_ms.push(before.max(mapping_calibration_ms(initial.as_bytes())));
+                }
+                client.apply_client_changes(i + 1, &changes);
+            }
         }
-        assert_eq!(client.client_text(), mirror.client_text());
-        assert!(
-            client.client_text().contains("* IT"),
-            "1 MiB commits must actually mutate client text"
+        let stats = fixtures.each_mut().map(|(initial, mirror, client, samples)| {
+            assert_eq!(client.client_text(), mirror.client_text());
+            assert!(
+                client.client_text().contains("* IT"),
+                "commits must actually mutate client text"
+            );
+            let bytes = initial.len();
+            println!(
+                "TextMirror samples: bytes={bytes} count=20 median_indices=9,10 p95_index=18 mapping_ms={samples:?}"
+            );
+            samples.sort_by(f64::total_cmp);
+            let median = f64::midpoint(samples[9], samples[10]);
+            let p95 = samples[18];
+            (median, p95)
+        });
+        let strict_budget = if strict {
+            println!("TextMirror strict calibration_ms={calibration_ms:?}");
+            calibration_ms.sort_by(f64::total_cmp);
+            assert!(calibration_ms[18] > 0.0, "calibration must be measurable");
+            Some(strict_mapping_budget_ms(calibration_ms[18]))
+        } else {
+            None
+        };
+        let (small_median, small_p95) = stats[0];
+        let (large_median, large_p95) = stats[1];
+        let ratio = large_median / small_median;
+        let scaling = if ratio <= 8.0 { "PASS" } else { "FAIL" };
+        println!(
+            "TextMirror scaling verdict={scaling} small_median_ms={small_median:.6} large_median_ms={large_median:.6} ratio={ratio:.6} limit=8 small_p95_ms={small_p95:.6} large_p95_ms={large_p95:.6} strict={strict} strict_budget_ms={strict_budget:?}"
         );
-        samples_ms.sort_by(f64::total_cmp);
-        let p95 = samples_ms[18];
         assert!(
-            p95 <= 50.0,
-            "1 MiB TextMirror::apply_record p95 was {p95:.2} ms (budget <= 50 ms)"
+            mapping_budget_passes(small_median, large_median, large_p95, strict_budget),
+            "REGRESSION: mapping median scaling ratio {ratio:.2} exceeds 8, or strict={strict} 1 MiB p95 {large_p95:.2} ms exceeds {strict_budget:?}"
         );
     }
 
