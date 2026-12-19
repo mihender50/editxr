@@ -177,6 +177,32 @@ fn validate_recovery_compat(
     }
 }
 
+// The `to` bound is pinned separately: the right `from` with a wrong `to` must fail.
+fn assert_wrong_migratable_to_rejected(
+    current: SchemaVersion,
+    older_minor: SchemaVersion,
+    newer_minor: SchemaVersion,
+) {
+    let wrong_migratable_to = CompatibilityStatus::Migratable {
+        from: older_minor,
+        to: newer_minor,
+    };
+    let diagnostic = validate_recovery_compat(
+        &wrong_migratable_to,
+        &ExpectedRecoveryCompat::Migratable {
+            from: older_minor,
+            to: current,
+        },
+    )
+    .expect_err("validator must reject Migratable with mismatched to version");
+    assert_eq!(
+        diagnostic,
+        format!(
+            "migratable bounds mismatch: got {older_minor}->{newer_minor}, want {older_minor}->{current}"
+        )
+    );
+}
+
 fn assert_corrupted_recovery_results_rejected(
     current: SchemaVersion,
     older_minor: SchemaVersion,
@@ -389,4 +415,5 @@ fn cb_recovery_version_compatibility_boundaries() {
     }
 
     assert_corrupted_recovery_results_rejected(current, older_minor, newer_minor);
+    assert_wrong_migratable_to_rejected(current, older_minor, newer_minor);
 }
