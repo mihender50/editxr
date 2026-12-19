@@ -441,11 +441,17 @@ mod tests {
         assert_eq!(next_match_after(&[], 0), None);
     }
 
-    // traceability: F-036 - byte offsets map onto the row/column the status line and
-    // the cursor jump both need, agreeing with the editor's own forward walk.
+    // traceability: F-036-UBI-01 - Find byte coordinates preserve UTF-8, CRLF and LF-only line semantics.
+    // mutant: captured coordinates use scalar columns, one-byte CRLF accumulation or U+2028 line breaks.
     #[test]
     fn row_col_for_byte_maps_offsets_onto_lines() {
+        fn validate_coordinates(actual: &[(usize, usize)], cases: &[(usize, (usize, usize))]) {
+            let expected: Vec<_> = cases.iter().map(|(_, coordinate)| *coordinate).collect();
+            assert_eq!(actual, expected.as_slice(), "literal row/byte-column table");
+        }
+
         let rope = DocumentRope::from_bytes(b"abc\nde\nfghi").expect("valid utf8");
+        let ascii_before = rope.to_bytes();
         // "abc\n" is 4 bytes (row 0), "de\n" is 3 bytes (row 1), "fghi" is row 2.
         assert_eq!(row_col_for_byte(&rope, 0), (0, 0));
         assert_eq!(row_col_for_byte(&rope, 3), (0, 3));
@@ -454,6 +460,73 @@ mod tests {
         assert_eq!(row_col_for_byte(&rope, 7), (2, 0));
         // Past the end of the document clamps to the last line and its length.
         assert_eq!(row_col_for_byte(&rope, 999), (2, 4));
+        assert_eq!(rope.to_bytes(), ascii_before);
+
+        let source = "é🙂\r\n界x\r\nz";
+        let rope = DocumentRope::from_bytes(source.as_bytes()).expect("valid utf8");
+        let before = rope.to_bytes();
+        assert_eq!(before.len(), 15);
+        assert_eq!(source[..6].chars().count(), 2);
+        assert_ne!(source[..6].chars().count(), source[..6].len());
+        let cases = [
+            (0, (0, 0)),
+            (2, (0, 2)),
+            (6, (0, 6)),
+            (7, (0, 7)),
+            (8, (1, 0)),
+            (11, (1, 3)),
+            (12, (1, 4)),
+            (13, (1, 5)),
+            (14, (2, 0)),
+            (15, (2, 1)),
+            (16, (2, 1)),
+            (usize::MAX, (2, 1)),
+        ];
+        let captured: Vec<_> = cases
+            .iter()
+            .map(|(offset, _)| {
+                assert!(source.is_char_boundary((*offset).min(source.len())));
+                row_col_for_byte(&rope, *offset)
+            })
+            .collect();
+        validate_coordinates(&captured, &cases);
+        assert_eq!(rope.to_bytes(), before);
+
+        let separator_source = "a\u{2028}b\nz";
+        let separator_rope =
+            DocumentRope::from_bytes(separator_source.as_bytes()).expect("valid utf8");
+        let separator_before = separator_rope.to_bytes();
+        let separator_cases = [(4, (0, 4)), (6, (1, 0))];
+        let separator_captured: Vec<_> = separator_cases
+            .iter()
+            .map(|(offset, _)| row_col_for_byte(&separator_rope, *offset))
+            .collect();
+        validate_coordinates(&separator_captured, &separator_cases);
+        assert_eq!(separator_rope.to_bytes(), separator_before);
+
+        // Corrupt captured results only; the literal oracle and production stay unchanged.
+        let mut scalar_columns = captured.clone();
+        scalar_columns[1] = (0, 1); // Byte 2 follows one scalar, not one byte.
+        assert!(std::panic::catch_unwind(|| {
+            validate_coordinates(&scalar_columns, &cases);
+        })
+        .is_err());
+
+        let mut short_crlf = captured;
+        short_crlf[4] = (1, 1); // One omitted CR byte before row 1.
+        short_crlf[8] = (2, 2); // Two omitted CR bytes before row 2.
+        assert!(std::panic::catch_unwind(|| {
+            validate_coordinates(&short_crlf, &cases);
+        })
+        .is_err());
+
+        let mut separator_as_newline = separator_captured;
+        separator_as_newline[0] = (1, 0);
+        separator_as_newline[1] = (2, 0);
+        assert!(std::panic::catch_unwind(|| {
+            validate_coordinates(&separator_as_newline, &separator_cases);
+        })
+        .is_err());
     }
 
     // traceability: F-036 - the status line distinguishes no match at all from a match
