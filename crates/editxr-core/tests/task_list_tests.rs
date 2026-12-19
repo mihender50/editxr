@@ -4,8 +4,9 @@ use editxr_core::task_list::{
     build_task_toggle_transaction, parse_task_marker, toggle_task_line, TaskState,
 };
 use editxr_document::{
-    Anchor, AnchorId, AnchorRef, AnchorTable, BufferRevision, DocumentRope, DocumentState, EditOp,
-    LogicalPosition, MutationOrigin, Transaction, TransactionId, TransactionMetadata,
+    Anchor, AnchorId, AnchorRef, AnchorResolver, AnchorTable, BufferRevision, DocumentRope,
+    DocumentState, EditOp, HistoryOutcome, LogicalPosition, MutationOrigin, Transaction,
+    TransactionId, TransactionMetadata,
 };
 
 fn make_doc_state(content: &str, target_rev: u64) -> (DocumentState, AnchorTable) {
@@ -38,6 +39,133 @@ fn make_doc_state(content: &str, target_rev: u64) -> (DocumentState, AnchorTable
     (doc, anchors)
 }
 
+/// Why `actual` is not exactly `expected`, or `None` when every byte matches.
+/// The one whole-source oracle: the real history replay and the corrupted-result
+/// negative controls below both go through it.
+fn whole_source_mismatch(label: &str, actual: &[u8], expected: &[u8]) -> Option<String> {
+    (actual != expected).then(|| {
+        format!(
+            "{label}: whole source differs: actual {:?}, expected {:?}",
+            String::from_utf8_lossy(actual),
+            String::from_utf8_lossy(expected),
+        )
+    })
+}
+
+fn assert_whole_source(label: &str, actual: &[u8], expected: &[u8]) {
+    if let Some(mismatch) = whole_source_mismatch(label, actual, expected) {
+        panic!("{mismatch}");
+    }
+}
+
+/// One undo or redo that must have committed, as one new revision.
+fn committed_history_step(
+    outcome: HistoryOutcome,
+    label: &str,
+    previous: u64,
+) -> editxr_document::CommitResult {
+    let HistoryOutcome::Committed { result, .. } = outcome else {
+        panic!("{label}: expected a committed history outcome, got {outcome:?}");
+    };
+    assert_eq!(result.previous_revision.get(), previous, "{label}");
+    assert_eq!(result.revision.get(), previous + 1, "{label}");
+    result
+}
+
+/// A task after a multibyte CRLF preamble: absolute byte offset, whole-source bytes and history.
+///
+/// `marker_in_line` is the byte offset of the marker inside the task line (its indent);
+/// `unchecked` and `checked` are the six marker bytes before and after the toggle.
+fn assert_task_history_after_multibyte_preamble(
+    task_line: &str,
+    checked_line: &str,
+    marker_in_line: usize,
+    unchecked: &str,
+    checked: &str,
+) {
+    // "e-acute", a CJK character, CR LF: 7 bytes but only 4 scalars.
+    let prefix = "\u{e9}\u{754c}\r\n";
+    let suffix = "\r\nTail\r\n";
+    let line_start_byte = prefix.len();
+    assert_eq!(line_start_byte, 7);
+    assert_ne!(line_start_byte, prefix.chars().count());
+
+    let source = format!("{prefix}{task_line}{suffix}");
+    let source_checked = format!("{prefix}{checked_line}{suffix}");
+    let (mut doc, mut anchors) = make_doc_state(&source, 0);
+    assert_eq!(doc.revision().get(), 0);
+    assert_whole_source("fresh document", &doc.rope().to_bytes(), source.as_bytes());
+
+    // The builder receives the task line only, without its terminator.
+    let tx =
+        build_task_toggle_transaction(line_start_byte, task_line, doc.revision(), &mut anchors)
+            .expect("build tx after multibyte preamble");
+    assert_eq!(tx.base_revision, doc.revision());
+
+    // The marker range resolves to the intended nonzero byte region of the whole source.
+    let marker_start = line_start_byte + marker_in_line;
+    let marker_end = marker_start + unchecked.len();
+    assert_eq!(
+        anchors.resolve(&AnchorId(format!("task_start_{line_start_byte}"))),
+        Some(LogicalPosition::ByteOffset(marker_start)),
+    );
+    assert_eq!(
+        anchors.resolve(&AnchorId(format!("task_end_{line_start_byte}"))),
+        Some(LogicalPosition::ByteOffset(marker_end)),
+    );
+    assert_eq!(
+        &source.as_bytes()[marker_start..marker_end],
+        unchecked.as_bytes()
+    );
+
+    let prep = doc
+        .prepare_forward_publication(&tx, &anchors)
+        .expect("prepare");
+    let outcome = doc
+        .finalize_publication(prep, &mut anchors)
+        .expect("finalize");
+    assert_eq!(outcome.commit.previous_revision.get(), 0);
+    assert_eq!(outcome.commit.revision.get(), 1);
+    assert_eq!(doc.revision().get(), 1);
+    assert_eq!(outcome.commit.source_edits.len(), 1);
+    let edit = &outcome.commit.source_edits[0];
+    assert_eq!(edit.byte_range, marker_start..marker_end);
+    assert_eq!(edit.removed, unchecked);
+    assert_eq!(edit.inserted, checked);
+    assert_whole_source("toggle", &doc.rope().to_bytes(), source_checked.as_bytes());
+
+    // Real history replay: one undo and one redo, each a new committed revision.
+    let undone = committed_history_step(doc.undo(&mut anchors).expect("undo"), "undo", 1);
+    assert_eq!(undone.source_edits.len(), 1);
+    assert_eq!(doc.revision().get(), 2);
+    assert_whole_source("undo", &doc.rope().to_bytes(), source.as_bytes());
+    let redone = committed_history_step(doc.redo(&mut anchors).expect("redo"), "redo", 2);
+    assert_eq!(redone.source_edits.len(), 1);
+    assert_eq!(doc.revision().get(), 3);
+    assert_whole_source("redo", &doc.rope().to_bytes(), source_checked.as_bytes());
+
+    // Negative controls through the same oracle: each corrupted result is rejected.
+    let wrong_start = prefix.chars().count() + marker_in_line;
+    let mut by_scalar_count = source.clone().into_bytes();
+    by_scalar_count.splice(wrong_start..wrong_start + checked.len(), checked.bytes());
+    assert!(
+        whole_source_mismatch("scalar offset", &by_scalar_count, source_checked.as_bytes())
+            .is_some()
+    );
+    let without_cr = source_checked.replace('\r', "");
+    assert!(whole_source_mismatch(
+        "dropped CR",
+        without_cr.as_bytes(),
+        source_checked.as_bytes()
+    )
+    .is_some());
+    assert!(
+        whole_source_mismatch("unchanged", source.as_bytes(), source_checked.as_bytes()).is_some()
+    );
+}
+
+// traceability: F-038-UBI-01 - the toggle publishes through the canonical rope at the absolute byte offset and replays through real undo and redo
+// mutant: build_task_toggle_transaction anchors the marker start at line_start_byte.min(4) (a scalar-count offset), or hard-codes the '-' bullet; DocumentState::undo or ::redo returns NothingToDo
 #[test]
 fn task_list_preserves_canonical_source_and_revision() {
     // F-038-UBI-01: The system shall implement Task List Interaction without
@@ -67,6 +195,22 @@ fn task_list_preserves_canonical_source_and_revision() {
     let (toggled_back, state_back) = toggle_task_line(&toggled).expect("toggle back");
     assert_eq!(toggled_back, "- [ ] Task Item");
     assert_eq!(state_back, TaskState::Unchecked);
+
+    // Multibyte CRLF preamble: hyphen and indented-star bullets, each on a fresh revision-zero document.
+    assert_task_history_after_multibyte_preamble(
+        "- [ ] t\u{e2}che\u{1f642}",
+        "- [x] t\u{e2}che\u{1f642}",
+        0,
+        "- [ ] ",
+        "- [x] ",
+    );
+    assert_task_history_after_multibyte_preamble(
+        "  * [ ] t\u{e2}che\u{1f642}",
+        "  * [x] t\u{e2}che\u{1f642}",
+        2,
+        "* [ ] ",
+        "* [x] ",
+    );
 }
 
 #[test]
