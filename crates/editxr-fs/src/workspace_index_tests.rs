@@ -266,26 +266,40 @@ fn docs05_r1_permission_loss_and_invalid_names_degrade_to_partial_coverage() {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
     use std::os::unix::fs::PermissionsExt;
+    // Linux accepts a non-UTF-8 file name; macOS (APFS) refuses it with EILSEQ. Skip only the
+    // InvalidName expectations where the host cannot create the name; any other error is real.
+    #[cfg(target_os = "macos")]
+    const EILSEQ: i32 = 92;
+    #[cfg(not(target_os = "macos"))]
+    const EILSEQ: i32 = 84;
     let d = ScratchDir::new("docs05-perm");
     let ws = d.path();
     put(ws, "docs/a.md", b"a");
     put(ws, "docs/locked/f.md", b"f");
-    fs::write(
+    let invalid_name_created = match fs::write(
         ws.join("docs").join(OsStr::from_bytes(b"bad-\xff.md")),
         b"x",
-    )
-    .expect("non-utf8");
+    ) {
+        Ok(()) => true,
+        Err(err) if err.raw_os_error() == Some(EILSEQ) => {
+            eprintln!("host refuses non-UTF-8 file names ({err}); InvalidName part skipped");
+            false
+        }
+        Err(err) => panic!("non-utf8: {err}"),
+    };
     let locked = ws.join("docs/locked");
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).expect("chmod");
     let can_still_read = fs::read_dir(&locked).is_ok(); // running as root
     let r = cold_scan(ws, &cfg(&["docs"]), &CancelToken::new());
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).expect("restore");
     assert!(r.entries.contains_key(&rp("docs/a.md")));
-    assert_eq!(
-        r.coverage.reasons.get(&PartialReason::InvalidName),
-        Some(&1)
-    );
-    assert!(r.entries.keys().all(|p| !p.as_str().contains("bad-")));
+    if invalid_name_created {
+        assert_eq!(
+            r.coverage.reasons.get(&PartialReason::InvalidName),
+            Some(&1)
+        );
+        assert!(r.entries.keys().all(|p| !p.as_str().contains("bad-")));
+    }
     if !can_still_read {
         assert_eq!(
             r.coverage.reasons.get(&PartialReason::PermissionDenied),
