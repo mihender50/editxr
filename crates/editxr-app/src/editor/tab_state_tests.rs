@@ -1332,6 +1332,66 @@ fn r935_tabs2_labels_are_sanitized_and_bounded_at_every_ceiling() {
     assert_eq!(label(None, 0), "[untitled]");
 }
 
+// mutant: TABINV-01 drop the zero-width, separator, word-joiner, BOM and tag arms from is_unsafe_char (crates/editxr-app/src/editor/tab_state.rs); TABINV-02 add U+200C or U+200D to is_unsafe_char.
+// traceability: untraced - TABINV-01/02 post-v1 #1350, invisible characters in a file name never reach a tab label and the joiners stay.
+#[test]
+fn tabinv_invisible_characters_are_replaced_and_joiners_stay_in_tab_labels() {
+    use super::tab_state::bounded_label as label;
+    // Zero-width space, line and paragraph separator, word joiner, BOM, tag character.
+    for invisible in [
+        '\u{200B}',
+        '\u{2028}',
+        '\u{2029}',
+        '\u{2060}',
+        '\u{FEFF}',
+        '\u{E0041}',
+    ] {
+        let path = std::path::PathBuf::from(format!("/d/na{invisible}me.md"));
+        let shown = label(Some(&path), 0);
+        assert!(
+            !shown.contains(invisible),
+            "U+{:04X} must not reach the label: {shown:?}",
+            u32::from(invisible)
+        );
+        assert!(
+            shown.contains('\u{FFFD}'),
+            "U+{:04X} must show U+FFFD: {shown:?}",
+            u32::from(invisible)
+        );
+    }
+    // The ends of each range are covered too: U+2064 closes the word-joiner block and
+    // U+E0000 and U+E007F bound the tag block; U+205F and U+E0080 lie outside them.
+    for (edge, replaced) in [
+        ('\u{2064}', true),
+        ('\u{E0000}', true),
+        ('\u{E007F}', true),
+        ('\u{205F}', false),
+        ('\u{E0080}', false),
+    ] {
+        let shown = label(
+            Some(&std::path::PathBuf::from(format!("/d/a{edge}b.md"))),
+            0,
+        );
+        assert_eq!(
+            shown.contains('\u{FFFD}'),
+            replaced,
+            "U+{:04X}: {shown:?}",
+            u32::from(edge)
+        );
+    }
+    // The two joiners belong to valid emoji and script sequences and stay whole.
+    for joiner in ['\u{200C}', '\u{200D}'] {
+        let path = std::path::PathBuf::from(format!("/d/a{joiner}b.md"));
+        let shown = label(Some(&path), 0);
+        assert!(
+            shown.contains(joiner),
+            "U+{:04X}: {shown:?}",
+            u32::from(joiner)
+        );
+        assert!(!shown.contains('\u{FFFD}'), "{shown:?}");
+    }
+}
+
 // traceability: untraced - TSGP-01/02 post-v1 #674, synthetic oversized path components.
 #[test]
 fn tsgp_oversized_cluster_and_boundary_labels_remain_whole() {
