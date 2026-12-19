@@ -186,3 +186,67 @@ fn scenario_config_unsafe_network_config_rejected() {
         Err(ConfigError::InsecureNetworkExposureRejected { .. })
     ));
 }
+
+// traceability: untraced - CB-CONFIG-ROLLBACK-01 / F-032-STA-01 coverage; #1350 forbids manifest edits.
+#[test]
+fn cb_config_rejected_reload_keeps_latest_custom_config() {
+    let custom_config = |theme, tab_width, autosave_interval_secs, soft_wrap, chord: &str| {
+        let keybindings = [(chord.to_string(), "custom.action".to_string())]
+            .into_iter()
+            .collect();
+        let action_to_key = [("custom.action".to_string(), chord.to_string())]
+            .into_iter()
+            .collect();
+        AppConfig {
+            theme,
+            tab_width,
+            autosave_interval_secs,
+            soft_wrap,
+            keybindings,
+            action_to_key,
+            ..AppConfig::default()
+        }
+    };
+    let mut manager = ConfigManager::new();
+    let config_a = custom_config(Theme::Light, 2, 30, false, "ctrl+1");
+    manager.load_config(config_a.clone()).expect("load A");
+    let config_b = custom_config(Theme::HighContrast, 8, 60, true, "ctrl+2");
+    manager.load_config(config_b.clone()).expect("load B");
+    assert_eq!(manager.active(), &config_b);
+    let expected = manager.active().clone();
+    let validate_snapshot = |actual: &AppConfig| {
+        assert_eq!(
+            actual, &expected,
+            "rejected reload must preserve complete B"
+        );
+    };
+
+    for invalid_width in [0, 17] {
+        let proposed = AppConfig {
+            tab_width: invalid_width,
+            ..custom_config(Theme::Dark, 3, 90, false, "ctrl+3")
+        };
+        let error = manager
+            .load_config(proposed.clone())
+            .expect_err("invalid reload must be rejected");
+        assert!(matches!(error, ConfigError::InvalidField { field, .. } if field == "tab_width"));
+        let captured = manager.active().clone();
+        validate_snapshot(&captured);
+
+        // Coverage controls use the same oracle as the real captured result.
+        // They model default reset, stale A rollback, and partial proposal installation.
+        let partial = AppConfig {
+            tab_width: expected.tab_width,
+            ..proposed
+        };
+        for corrupted in [AppConfig::default(), config_a.clone(), partial] {
+            assert!(std::panic::catch_unwind(|| validate_snapshot(&corrupted)).is_err());
+        }
+    }
+
+    let config_c = custom_config(Theme::Light, 16, 120, false, "ctrl+4");
+    manager
+        .load_config(config_c.clone())
+        .expect("load C after rejection");
+    assert_eq!(manager.active(), &config_c);
+}
