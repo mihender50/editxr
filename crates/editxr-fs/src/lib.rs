@@ -10,6 +10,10 @@
 //! is **not started**: nothing in the app constructs or polls it yet, and
 //! crash recovery named in the Wave 0 skeleton is not here either.
 //!
+//! The shared workspace document index ([`workspace_index`], DOCS-05 #1419)
+//! is the `workspace_inventory` owner named by FOUND-01. It is a library
+//! only: no shipping code constructs it yet.
+//!
 //! # What this crate deliberately does not do
 //!
 //! **It decodes nothing and encodes nothing.** [`editxr_document::DocumentRope`]
@@ -48,6 +52,7 @@ pub mod recovery;
 pub mod save;
 pub mod sha256;
 pub mod watch;
+pub mod workspace_index;
 
 pub use error::{FsError, NotAFileKind};
 pub use identity::FileIdentity;
@@ -76,6 +81,9 @@ mod save_tests;
 
 #[cfg(test)]
 mod watch_tests;
+
+#[cfg(test)]
+mod workspace_index_tests;
 
 #[cfg(test)]
 #[path = "../../editxr-testkit/src/test_tmp.rs"]

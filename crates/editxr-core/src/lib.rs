@@ -50,6 +50,7 @@ pub mod image_ref;
 pub mod ingress;
 pub mod input_trigger;
 pub mod ipc_block_anchor;
+pub mod kg_records;
 pub mod link_editing;
 pub mod list_editing;
 pub mod markdown_projection;
@@ -128,6 +129,9 @@ pub use web_capability::WebWriteCapability;
 pub mod intent;
 #[cfg(test)]
 mod intent_tests;
+
+#[cfg(test)]
+mod kg_records_tests;
 
 /// Crate name, exposed so the workspace smoke test can confirm linkage.
 pub const CRATE_NAME: &str = "editxr-core";
