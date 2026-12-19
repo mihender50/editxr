@@ -935,6 +935,74 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    // mutant: delete the `live.len() >= MAX_DISCOVERED_SOCKETS` early break in discover_live_socket_in.
+    // traceability: untraced #253 - discovery stops at MAX_DISCOVERED_SOCKETS live sockets (reviewer P3 da53eb1f16ed)
+    #[cfg(unix)]
+    #[test]
+    fn xdg_discovery_stops_at_the_socket_cap() {
+        use super::unix_bridge::discover_live_socket_in;
+        use super::MAX_DISCOVERED_SOCKETS;
+        use std::os::unix::net::UnixListener;
+
+        const LISTENERS: usize = 16;
+
+        // Discovery holds one connected stream per live socket, so it needs fd headroom.
+        let limit = rustix::process::getrlimit(rustix::process::Resource::Nofile);
+        if limit.current.is_some_and(|current| current < 4096) {
+            let current = limit.maximum.map_or(4096, |max| max.min(4096));
+            let _ = rustix::process::setrlimit(
+                rustix::process::Resource::Nofile,
+                rustix::process::Rlimit {
+                    current: Some(current),
+                    maximum: limit.maximum,
+                },
+            );
+        }
+
+        let uid = rustix::process::getuid().as_raw();
+        let dir = std::path::PathBuf::from(format!("/tmp/exmcp-cap-{}-{uid}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("mkdir");
+
+        // A few real listeners; every other socket name is a hard link to one of their socket
+        // inodes, so a connect to any name reaches a listener. Spreading the names over several
+        // listeners keeps each accept queue under its backlog, so no accept thread is needed.
+        let name = |i: usize| dir.join(format!("{}.sock", 10_000 + i));
+        let listeners: Vec<UnixListener> = (0..LISTENERS)
+            .map(|i| UnixListener::bind(name(i)).expect("bind"))
+            .collect();
+
+        let listed_pids = |err: &str| -> usize {
+            err.split("(pids: ")
+                .nth(1)
+                .and_then(|rest| rest.split(')').next())
+                .expect("a multiple-sockets refusal lists pids")
+                .split(", ")
+                .count()
+        };
+
+        // Exactly at the cap and one past it: every live socket is listed up to the cap, no more.
+        for total in [MAX_DISCOVERED_SOCKETS, MAX_DISCOVERED_SOCKETS + 1] {
+            for i in LISTENERS..total {
+                let link = name(i);
+                if !link.exists() {
+                    std::fs::hard_link(name(i % LISTENERS), &link).expect("link");
+                }
+            }
+            let err = discover_live_socket_in(&dir, true, uid)
+                .expect_err("many live owned sockets must be refused");
+            assert!(err.contains("multiple live editxr sockets found"), "{err}");
+            assert_eq!(
+                listed_pids(&err),
+                MAX_DISCOVERED_SOCKETS,
+                "{total} live sockets on disk: discovery must stop at the cap"
+            );
+        }
+
+        drop(listeners);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     // mutant: make Interrupted terminal in SocketFrameReader::read_frame; separately clear
     // self.pos/self.len before returning a decoded frame, discarding the buffered second frame.
     // traceability: untraced #1321 - SFB-P3-01 adapter read interruptions and buffered trailing frame; no feature mapping
