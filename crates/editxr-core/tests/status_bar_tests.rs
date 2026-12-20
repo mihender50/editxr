@@ -90,6 +90,77 @@ fn status_bar_enqueues_and_coalesces_notifications() {
     assert_eq!(manager.len(), 2);
 }
 
+// traceability: untraced - CB-NOTIFICATION-REPLACE-01 / F-028-EVT-02 coverage; slice forbids manifest edits (EX-1350).
+// mutant: captured Error retains Progress progress; captured Info retains Error sticky or timestamp.
+#[test]
+fn cb_notification_same_key_replaces_complete_record() {
+    use std::time::{Duration, Instant};
+
+    fn validate_record(actual: Option<&Notification>, expected: &Notification) {
+        assert_eq!(actual, Some(expected), "complete replacement record");
+    }
+
+    let mut manager = NotificationManager::new();
+    let key = "agent:replacement";
+    let base = Instant::now();
+    let mut progress = Notification::progress(key, "Processing", 37);
+    progress.timestamp = base;
+    let expected_progress = progress.clone();
+    manager.push(progress);
+    assert_eq!(manager.len(), 1);
+    validate_record(manager.current(), &expected_progress);
+
+    let mut error = Notification::error(key, "Processing failed");
+    error.timestamp = base + Duration::from_secs(1);
+    let expected_error = error.clone();
+    manager.push(error);
+    assert_eq!(manager.len(), 1);
+    validate_record(manager.current(), &expected_error);
+    let captured_error = manager.current().unwrap().clone();
+
+    let mut info = Notification::info(key, "Processing recovered");
+    info.timestamp = base + Duration::from_secs(2);
+    let expected_info = info.clone();
+    manager.push(info);
+    assert_eq!(manager.len(), 1);
+    validate_record(manager.current(), &expected_info);
+    let captured_info = manager.current().unwrap().clone();
+
+    // Test-local negative controls use the same validator as the real observations.
+    let mut stale_progress = captured_error.clone();
+    stale_progress.progress = expected_progress.progress;
+    assert!(std::panic::catch_unwind(|| {
+        validate_record(Some(&stale_progress), &expected_error);
+    })
+    .is_err());
+
+    let mut stale_sticky = captured_info.clone();
+    stale_sticky.sticky = captured_error.sticky;
+    assert!(std::panic::catch_unwind(|| {
+        validate_record(Some(&stale_sticky), &expected_info);
+    })
+    .is_err());
+
+    let mut stale_timestamp = captured_info;
+    stale_timestamp.timestamp = captured_error.timestamp;
+    assert!(std::panic::catch_unwind(|| {
+        validate_record(Some(&stale_timestamp), &expected_info);
+    })
+    .is_err());
+
+    assert!(manager.dismiss(key));
+    assert!(manager.is_empty());
+    assert_eq!(manager.len(), 0);
+    assert_eq!(manager.current(), None);
+
+    let mut restarted = Notification::progress(key, "Processing restarted", 5);
+    restarted.timestamp = base + Duration::from_secs(3);
+    let expected_restarted = restarted.clone();
+    manager.push(restarted);
+    assert_eq!(manager.len(), 1);
+    validate_record(manager.current(), &expected_restarted);
+}
+
 #[test]
 fn status_bar_readonly_refusal_visible_over_long_ascii_path() {
     // editxr #289 / F-028-STA-01: truncate the path so the refused-save notice fits at width 80.
