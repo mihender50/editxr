@@ -90,8 +90,12 @@ pub fn find_canonical_matches(rope: &DocumentRope, needle: &str) -> Vec<SearchMa
 
 /// Builds a single transaction that replaces all occurrences of `from` with `to` (F-036).
 ///
-/// Returns None if `from` is empty, no matches are found, or the match list is
-/// truncated at [`MAX_FIND_MATCHES`] (replace-all never applies to a partial set).
+/// Returns None if `from` is empty, `from` and `to` are byte-identical (a
+/// replacement that changes nothing builds no transaction and inserts no
+/// anchors), no matches are found, or the match list is truncated at
+/// [`MAX_FIND_MATCHES`] (replace-all never applies to a partial set). Text that
+/// only looks equivalent but differs in bytes, such as composed versus
+/// decomposed Unicode, is a real replacement.
 pub fn build_replace_all_transaction(
     rope: &DocumentRope,
     base_revision: BufferRevision,
@@ -99,6 +103,9 @@ pub fn build_replace_all_transaction(
     from: &str,
     to: &str,
 ) -> Option<Transaction> {
+    if from == to {
+        return None;
+    }
     let FoundMatches { matches, truncated } = find_canonical_matches_capped(rope, from);
     if matches.is_empty() || truncated {
         return None;
