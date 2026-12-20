@@ -946,13 +946,17 @@ fn srg_03_pending_ipc_shutdown_never_resumes() {
         wait_until(|| !host.writes_enabled() && host.has_outstanding()),
         "trusted shutdown must queue ShutdownService"
     );
-    let batch = host.take_batch();
-    assert!(
+    // One take_batch() can return an empty batch on a loaded host before the
+    // queued request is visible, so collect batches until the request is seen or
+    // the wait_until deadline ends (SRG03-FLK-01).
+    let mut batch = Vec::new();
+    let surfaced = wait_until(|| {
+        batch.extend(host.take_batch());
         batch
             .iter()
-            .any(|envelope| matches!(envelope.request, RpcRequest::ShutdownService)),
-        "take_batch must surface ShutdownService"
-    );
+            .any(|envelope| matches!(envelope.request, RpcRequest::ShutdownService))
+    });
+    assert!(surfaced, "take_batch must surface ShutdownService");
     host.stop_agent_writes();
     assert!(
         !host.can_resume_agent_writes(),
