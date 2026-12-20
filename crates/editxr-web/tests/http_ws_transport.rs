@@ -449,6 +449,153 @@ fn fixed_paths_methods_security_headers_and_fresh_html_csp_nonces() {
     server.shutdown();
 }
 
+fn assert_non_html_security_headers(resp: &ParsedHttpResponse, expect_close: bool) {
+    assert_common_security_headers(resp, expect_close);
+    assert_eq!(
+        resp.header("Content-Security-Policy"),
+        Some("default-src 'none'; frame-ancestors 'none'"),
+        "non-HTML response must carry exact locked-down CSP"
+    );
+}
+
+fn assert_upgrade_connection_headers(resp: &ParsedHttpResponse) {
+    let upgrade = resp.header("Upgrade").expect("101 Upgrade header present");
+    assert!(
+        upgrade
+            .split(',')
+            .any(|part| part.trim().eq_ignore_ascii_case("websocket")),
+        "Upgrade header {upgrade:?} missing required token \"websocket\""
+    );
+    let conn = resp
+        .header("Connection")
+        .expect("101 Connection header present");
+    assert!(
+        conn.split(',')
+            .any(|part| part.trim().eq_ignore_ascii_case("upgrade")),
+        "Connection header {conn:?} missing required token \"upgrade\""
+    );
+    assert!(
+        !conn
+            .split(',')
+            .any(|part| part.trim().eq_ignore_ascii_case("close")),
+        "101 Connection header {conn:?} must not force close"
+    );
+}
+
+fn assert_panics_with(f: impl FnOnce() + std::panic::UnwindSafe, expected_substring: &str) {
+    let payload = std::panic::catch_unwind(f).expect_err("negative control must panic");
+    let msg = if let Some(s) = payload.downcast_ref::<String>() {
+        s.as_str()
+    } else if let Some(s) = payload.downcast_ref::<&str>() {
+        s
+    } else {
+        "<non-string panic>"
+    };
+    assert!(
+        msg.contains(expected_substring),
+        "panic message {msg:?} did not contain {expected_substring:?}"
+    );
+}
+
+fn response_without_header(resp: &ParsedHttpResponse, omit_name: &str) -> ParsedHttpResponse {
+    ParsedHttpResponse {
+        status: resp.status,
+        headers: resp
+            .headers
+            .iter()
+            .filter(|(name, _)| !name.eq_ignore_ascii_case(omit_name))
+            .cloned()
+            .collect(),
+        body: resp.body.clone(),
+    }
+}
+
+fn response_with_header(
+    resp: &ParsedHttpResponse,
+    target_name: &str,
+    replacement_value: &str,
+) -> ParsedHttpResponse {
+    ParsedHttpResponse {
+        status: resp.status,
+        headers: resp
+            .headers
+            .iter()
+            .map(|(name, value)| {
+                if name.eq_ignore_ascii_case(target_name) {
+                    (name.clone(), replacement_value.to_string())
+                } else {
+                    (name.clone(), value.clone())
+                }
+            })
+            .collect(),
+        body: resp.body.clone(),
+    }
+}
+
+fn assert_non_html_negative_controls(resp: &ParsedHttpResponse, expect_close: bool) {
+    let missing_referrer = response_without_header(resp, "Referrer-Policy");
+    assert_panics_with(
+        || assert_non_html_security_headers(&missing_referrer, expect_close),
+        "no-referrer",
+    );
+
+    let permissive_csp = response_with_header(resp, "Content-Security-Policy", "default-src *");
+    assert_panics_with(
+        || assert_non_html_security_headers(&permissive_csp, expect_close),
+        "non-HTML response must carry exact locked-down CSP",
+    );
+}
+
+fn assert_upgrade_negative_controls(resp: &ParsedHttpResponse) {
+    let missing_upgrade = response_without_header(resp, "Upgrade");
+    assert_panics_with(
+        || assert_upgrade_connection_headers(&missing_upgrade),
+        "101 Upgrade header present",
+    );
+
+    let closed_only = response_with_header(resp, "Connection", "close");
+    assert_panics_with(
+        || assert_upgrade_connection_headers(&closed_only),
+        "missing required token \"upgrade\"",
+    );
+
+    let upgrade_and_close = response_with_header(resp, "Connection", "Upgrade, close");
+    assert_panics_with(
+        || assert_upgrade_connection_headers(&upgrade_and_close),
+        "must not force close",
+    );
+}
+
+// traceability: untraced - additional F-060-UBI-05 asset/upgrade header witness; slice #1350 forbids manifest changes
+// mutant: pass a test-local asset copy missing Referrer-Policy or carrying permissive CSP directly to the live oracle
+#[test]
+fn cx_web_asset_and_upgrade_security_headers() {
+    let session = Arc::new(SessionService::new());
+    let server = WebHttpServer::start_default(0, session, |_| {}).expect("start");
+    let addr = server.local_addr();
+    let port = addr.port();
+
+    for path in ["/app.js", "/app.css"] {
+        let resp = send_raw_http(
+            addr,
+            format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(resp.status, 200, "expected 200 for {path}");
+        assert_non_html_security_headers(&resp, true);
+        assert_non_html_negative_controls(&resp, true);
+    }
+
+    let (stream, resp) = upgrade_ws_stream(addr, port, "");
+    assert_eq!(resp.status, 101);
+    assert_non_html_security_headers(&resp, false);
+    assert_upgrade_connection_headers(&resp);
+    assert_non_html_negative_controls(&resp, false);
+    assert_upgrade_negative_controls(&resp);
+
+    drop(stream);
+    server.shutdown();
+}
+
 // traceability: F-060 - F-060-UNW-20, F-060-UNW-22, F-060-UNW-23, F-060-UNW-48, F-060-UNW-50, F-060-UNW-53 strict HTTP/1.1 framing and upgrade errors
 // mutant: accept HTTP/1.0, >8 KiB headers, Transfer-Encoding, or invalid WS version
 #[test]
