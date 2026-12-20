@@ -412,6 +412,17 @@ struct EditorApp {
     /// never feeds the visible frame, the caret or hit testing.
     #[allow(dead_code)]
     overscan_admitted: editxr_core::viewport_cache::OverscanPlan,
+    /// Most optional fragments one frame may process; `None` processes every admitted one.
+    /// No setting exposes it yet.
+    overscan_allowance: Option<usize>,
+    /// The optional fragments processed for the last soft-wrap frame, in processing order
+    /// (at most 4 * 128). Test observer only.
+    #[allow(dead_code)]
+    overscan_processed: Vec<editxr_core::viewport_cache::OverscanFragment>,
+    /// Fingerprint of the visible text rows at the moment optional work started, or `None`
+    /// when no optional work ran. Test observer only.
+    #[allow(dead_code)]
+    overscan_visible_at_start: Option<u64>,
     /// The SCREEN column a run of vertical moves is aiming for.
     ///
     /// Up and Down keep the column the reader started from, which every
@@ -1163,6 +1174,9 @@ impl EditorApp {
             fallback_projection: MarkdownProjection::unallocated_plain(document.rope().len_lines()),
             overscan_request: editxr_core::viewport_cache::OverscanRequest::default(),
             overscan_admitted: editxr_core::viewport_cache::OverscanPlan::default(),
+            overscan_allowance: None,
+            overscan_processed: Vec::new(),
+            overscan_visible_at_start: None,
             goal_screen_col: None,
             caret_focus: None,
             raw_view: false,
@@ -8765,6 +8779,7 @@ impl EditorApp {
 
         // Optional margin work comes last: the visible frame above is already complete.
         self.admit_overscan(
+            &frame,
             &visual_lines,
             self.scroll_offset..self.scroll_offset + text_height,
             table_hscroll..table_hscroll + usize::from(content_width),
@@ -8778,6 +8793,7 @@ impl EditorApp {
     /// what would be prefetched; it never changes scrolling, the caret or the frame.
     fn admit_overscan(
         &mut self,
+        frame: &Frame,
         visual_lines: &[editxr_core::reflow::WrappedVisualLine],
         rows: std::ops::Range<usize>,
         cols: std::ops::Range<usize>,
@@ -8798,7 +8814,29 @@ impl EditorApp {
             rows: visual_lines.len(),
             cols: widest.max(cols.end),
         };
+        let text_rows = rows.len();
         self.overscan_admitted = plan_overscan(&Region { rows, cols }, document, margins);
+
+        // Visit the optional fragments nearest the viewport first, top, bottom, left, right on
+        // a tie, and stop at the allowance. Each is processed at most once.
+        self.overscan_processed.clear();
+        self.overscan_visible_at_start = None;
+        let fragments = self.overscan_admitted.fragments();
+        if fragments.is_empty() {
+            return;
+        }
+        self.overscan_visible_at_start = Some(visible_fingerprint(frame, text_rows));
+        let take = self
+            .overscan_allowance
+            .map_or(fragments.len(), |allowance| allowance.min(fragments.len()));
+        self.overscan_processed
+            .extend(fragments.into_iter().take(take));
+    }
+
+    /// Limits the optional fragments processed per frame; `None` lifts the limit.
+    #[allow(dead_code)]
+    pub(crate) fn set_overscan_allowance(&mut self, allowance: Option<usize>) {
+        self.overscan_allowance = allowance;
     }
 
     /// Requests optional projection margins; each side is clamped to 0..=128.
@@ -10821,6 +10859,21 @@ impl EditorApp {
 ///
 /// Used only by undo and redo, which are user-paced, so a linear scan of two
 /// byte vectors costs nothing anyone can feel. `None` when they are equal.
+/// Fingerprint of the first `text_rows` rows of `frame`: what the reader can edit and see
+/// before any optional work. Used to show optional fragments start after the visible frame.
+fn visible_fingerprint(frame: &Frame, text_rows: usize) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    let rows = u16::try_from(text_rows)
+        .unwrap_or(u16::MAX)
+        .min(frame.height());
+    for row in 0..rows {
+        for col in 0..frame.width() {
+            frame.cell(CellPosition { row, col }).hash(&mut hasher);
+        }
+    }
+    hasher.finish()
+}
+
 fn first_changed_row(before: &[u8], after: &[u8]) -> Option<usize> {
     let at = before
         .iter()
@@ -12766,6 +12819,9 @@ mod find_replace_tests;
 
 #[cfg(test)]
 mod r1247_386_overscan_margin_clamp_tests;
+
+#[cfg(test)]
+mod r1248_386_overscan_distance_order_tests;
 
 #[cfg(test)]
 mod file_link_tests;

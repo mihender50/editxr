@@ -141,6 +141,94 @@ pub fn plan_overscan(
     }
 }
 
+/// The side of the viewport an optional fragment lies on. The declaration order is the
+/// stable tie order for equal distances: top, bottom, left, right.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum OverscanSide {
+    /// Above the viewport.
+    Top,
+    /// Below the viewport.
+    Bottom,
+    /// Left of the viewport.
+    Left,
+    /// Right of the viewport.
+    Right,
+}
+
+/// One optional unit of work: a single visual row (top, bottom) or display column (left,
+/// right) at `distance` from the viewport edge, counted from 1.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OverscanFragment {
+    /// Which side of the viewport the fragment lies on.
+    pub side: OverscanSide,
+    /// Distance from the viewport in rows (top, bottom) or columns (left, right), from 1.
+    pub distance: usize,
+    /// The rows and columns the fragment covers; a subset of exactly one plan region.
+    pub region: Region,
+}
+
+impl OverscanPlan {
+    /// The optional fragments in processing order: increasing distance from the viewport, and
+    /// top, bottom, left, right for equal distances. A side that ran out of margin or document
+    /// is skipped while the others continue. Each cell appears in exactly one fragment, so a
+    /// corner is never visited twice. At most four fragments per distance step, so at most
+    /// `4 * MAX_OVERSCAN_MARGIN` in all.
+    #[must_use]
+    pub fn fragments(&self) -> Vec<OverscanFragment> {
+        let widest = self
+            .top
+            .rows
+            .len()
+            .max(self.bottom.rows.len())
+            .max(self.left.cols.len())
+            .max(self.right.cols.len());
+        // A plan built by hand may carry more than the admitted margin; never visit past it.
+        let widest = widest.min(MAX_OVERSCAN_MARGIN);
+        let mut out = Vec::with_capacity(4 * MAX_OVERSCAN_MARGIN);
+        for distance in 1..=widest {
+            for side in [
+                OverscanSide::Top,
+                OverscanSide::Bottom,
+                OverscanSide::Left,
+                OverscanSide::Right,
+            ] {
+                let region = self
+                    .fragment_region(side, distance)
+                    .filter(|region| !region.rows.is_empty() && !region.cols.is_empty());
+                if let Some(region) = region {
+                    out.push(OverscanFragment {
+                        side,
+                        distance,
+                        region,
+                    });
+                }
+            }
+        }
+        out
+    }
+
+    fn fragment_region(&self, side: OverscanSide, distance: usize) -> Option<Region> {
+        match side {
+            OverscanSide::Top => (distance <= self.top.rows.len()).then(|| Region {
+                rows: self.top.rows.end - distance..self.top.rows.end - distance + 1,
+                cols: self.top.cols.clone(),
+            }),
+            OverscanSide::Bottom => (distance <= self.bottom.rows.len()).then(|| Region {
+                rows: self.bottom.rows.start + distance - 1..self.bottom.rows.start + distance,
+                cols: self.bottom.cols.clone(),
+            }),
+            OverscanSide::Left => (distance <= self.left.cols.len()).then(|| Region {
+                rows: self.left.rows.clone(),
+                cols: self.left.cols.end - distance..self.left.cols.end - distance + 1,
+            }),
+            OverscanSide::Right => (distance <= self.right.cols.len()).then(|| Region {
+                rows: self.right.rows.clone(),
+                cols: self.right.cols.start + distance - 1..self.right.cols.start + distance,
+            }),
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "viewport_cache_tests.rs"]
 mod tests;
