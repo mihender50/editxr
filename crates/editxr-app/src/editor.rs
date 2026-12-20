@@ -35419,6 +35419,45 @@ mod p3fix_386_overscan_tests {
         assert_eq!(app.editor_state.document.revision(), revision);
     }
 
+    // mutant: M5 replace the no-projection first_row fallback with zero.
+    // traceability: untraced - ROV-P3-01 raw-view branch of the local overscan regression has no mapped feature contract (EX-386).
+    #[test]
+    fn rov_p3_01_raw_truncating_overscan_uses_scroll_origin() {
+        let text = (0..20).map(|_| "plain").collect::<Vec<_>>().join("\n");
+        let (mut app, _dir) = create_test_app(&text);
+        app.raw_view = true;
+        app.set_soft_wrap(false);
+        app.line_numbers = LineNumberMode::Visible;
+        app.scroll_offset = 5;
+        app.cursor_row = 6;
+        app.set_overscan_request(OverscanRequest {
+            top: 8,
+            bottom: 30,
+            left: 0,
+            right: 0,
+        });
+
+        let _ = app.render_frame(20, 5);
+
+        assert_eq!(app.scroll_offset, 5);
+        assert_eq!(app.overscan_admitted.top.rows, 0..5, "raw viewport origin");
+        assert_eq!(
+            app.overscan_admitted,
+            plan(
+                5..9,
+                0..17,
+                (20, 17),
+                OverscanMargins {
+                    top: 8,
+                    bottom: 30,
+                    left: 0,
+                    right: 0,
+                }
+            )
+        );
+        assert!(!app.overscan_admitted.top.rows.is_empty());
+    }
+
     // mutant: omit admit_truncating_overscan at the end of render_frame.
     // traceability: untraced - OSC-P3-01 exact clipped truncating vertical admission (EX-386).
     #[test]
