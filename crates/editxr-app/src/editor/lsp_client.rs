@@ -2526,12 +2526,32 @@ fn sanitize_hover_multiline_lines(raw_text: &str) -> Vec<String> {
     lines
 }
 
+/// Whether an object repeats a decoded field that hover extraction consumes (`contents` or
+/// `value`). Other repeated names stay opaque.
+fn hover_consumed_field_repeats(val: &JsonValue, key: &str) -> bool {
+    let JsonValue::Object(fields) = val else {
+        return false;
+    };
+    fields
+        .iter()
+        .filter(|(name, _)| name == key)
+        .nth(1)
+        .is_some()
+}
+
 fn extract_hover_lines(result: &JsonValue) -> Vec<String> {
+    // An ambiguous consumed field gives no lines, so no card is published (#661).
+    if hover_consumed_field_repeats(result, "contents") {
+        return Vec::new();
+    }
     let Some(contents) = result.get("contents") else {
         return Vec::new();
     };
     if let Some(s) = contents.as_str() {
         return sanitize_hover_multiline_lines(s);
+    }
+    if hover_consumed_field_repeats(contents, "value") {
+        return Vec::new();
     }
     if let Some(val) = contents.get("value").and_then(JsonValue::as_str) {
         return sanitize_hover_multiline_lines(val);
@@ -2539,9 +2559,14 @@ fn extract_hover_lines(result: &JsonValue) -> Vec<String> {
     let Some(arr) = contents.as_array() else {
         return Vec::new();
     };
-    let joined = arr
-        .iter()
-        .take(MAX_LSP_HOVER_LINES)
+    let considered = arr.iter().take(MAX_LSP_HOVER_LINES);
+    if considered
+        .clone()
+        .any(|item| hover_consumed_field_repeats(item, "value"))
+    {
+        return Vec::new();
+    }
+    let joined = considered
         .filter_map(|item| {
             item.as_str()
                 .or_else(|| item.get("value").and_then(JsonValue::as_str))
@@ -3843,3 +3868,7 @@ mod lsp_symbol_entry_duplicate_fields_tests;
 #[cfg(test)]
 #[path = "lsp_hover_multiline_escape_tests.rs"]
 mod lsp_hover_multiline_escape_tests;
+
+#[cfg(test)]
+#[path = "lsp_hover_duplicate_content_tests.rs"]
+mod lsp_hover_duplicate_content_tests;
