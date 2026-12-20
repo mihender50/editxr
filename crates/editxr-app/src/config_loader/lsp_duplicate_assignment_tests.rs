@@ -316,3 +316,200 @@ fn lcd_03_open_configuration_keeps_core_and_refuses_launch() {
         );
     }
 }
+
+fn refusal_reasons(open: &OpenConfig, cfg_path: &Path) -> Vec<String> {
+    let prefix = format!("{}: ", cfg_path.display());
+    open.lsp_refusals
+        .iter()
+        .map(|msg| {
+            msg.strip_prefix(&prefix)
+                .unwrap_or_else(|| panic!("expected refusal prefixed with {prefix:?}, got {msg:?}"))
+                .to_owned()
+        })
+        .collect()
+}
+
+// traceability: untraced - R1191C-01 (#253) pins SeenLspKeys::PLUGIN duplicate tracking in parse_lsp_assignment and end-to-end refusal reasons without path-substring false positives; post-v1 slice-local witness outside features.yaml.
+// mutant: M5 drop plugin tracking in SeenLspKeys::mark_if_consumed (remove "plugin" => Self::PLUGIN or set PLUGIN = 0) in crates/editxr-app/src/config_loader.rs.
+#[test]
+fn r1191c_01_plugin_tracking_pins_duplicate_refusal_on_m5() {
+    use super::{
+        flush_lsp_table, parse_lsp_assignment, ConfigSourceLayer, LspStanzaState, SeenLspKeys,
+        StagedLspSection,
+    };
+
+    // 1. Direct bitmask boundary: 1st plugin marks without duplicate, 2nd reports duplicate.
+    let mut seen = SeenLspKeys::default();
+    assert_eq!(seen.mark_if_consumed("plugin"), Some(false));
+    assert_eq!(seen.mark_if_consumed("plugin"), Some(true));
+
+    // 2. Direct parse_lsp_assignment + flush_lsp_table boundary across 1 vs 2 plugin assignments.
+    let path = Path::new("/tmp/r1191c-cfg.toml");
+    let mut staged = StagedLspSection::default();
+    let mut stanza = LspStanzaState {
+        lang: Some("markdown".to_owned()),
+        ..LspStanzaState::default()
+    };
+    parse_lsp_assignment("plugin = \"a.dylib\"", path, &mut staged, &mut stanza);
+    assert!(
+        staged.refusals.is_empty(),
+        "first plugin assignment must not emit a duplicate refusal: {:?}",
+        staged.refusals
+    );
+    assert_eq!(stanza.transport, "plugin");
+
+    parse_lsp_assignment("plugin = \"b.dylib\"", path, &mut staged, &mut stanza);
+    assert_eq!(
+        staged.refusals,
+        vec!["/tmp/r1191c-cfg.toml: LSP refused: duplicate [lsp] key \"plugin\"".to_owned()],
+        "second plugin assignment in the same stanza must emit duplicate plugin refusal"
+    );
+
+    // Flushing resets PLUGIN tracking for the next stanza (1st plugin in stanza 2 is not duplicate).
+    flush_lsp_table(&mut staged, ConfigSourceLayer::User, path, &mut stanza);
+    stanza.lang = Some("rust".to_owned());
+    let refusals_before_second_stanza = staged.refusals.len();
+    parse_lsp_assignment("plugin = \"c.dylib\"", path, &mut staged, &mut stanza);
+    assert_eq!(
+        staged.refusals.len(),
+        refusals_before_second_stanza,
+        "first plugin in a fresh stanza must not trigger duplicate refusal: {:?}",
+        staged.refusals
+    );
+
+    // 3. End-to-end check using `refusal_reasons` (strips the full `<cfg_path>: ` prefix so
+    // any caller-provided TMPDIR — including one containing "duplicate" or "plugin" — works
+    // cleanly without false-positive path-substring matches):
+    // 1 plugin emits only non-stdio transport; 2 plugins also emit exact duplicate key "plugin".
+    for (single_label, pair_label) in [
+        ("r1191c-m5-one", "r1191c-m5-two"),
+        ("duplicate-plugin-one", "duplicate-plugin-two"),
+    ] {
+        let single_scratch = OwnedScratch::new(single_label);
+        let (single_path, single_open) = single_scratch.load_open(
+            "[lsp.markdown]\ncommand = \"/usr/bin/marksman\"\nplugin = \"a.dylib\"\n",
+            None,
+            WorkspaceTrust::Restricted,
+        );
+        assert!(single_open.lsp_servers.is_empty());
+        let single_reasons = refusal_reasons(&single_open, &single_path);
+        assert!(
+            !single_reasons
+                .iter()
+                .any(|reason| reason.contains("duplicate")),
+            "{single_label}: single plugin line must not emit duplicate refusal: {single_reasons:?}"
+        );
+        assert!(
+            single_reasons
+                .iter()
+                .any(|reason| reason.contains("non-stdio transport")),
+            "{single_label}: single plugin line must still emit non-stdio transport refusal: {single_reasons:?}"
+        );
+
+        let pair_scratch = OwnedScratch::new(pair_label);
+        let (pair_path, pair_open) = pair_scratch.load_open(
+            "[lsp.markdown]\ncommand = \"/usr/bin/marksman\"\nplugin = \"a.dylib\"\nplugin = \"b.dylib\"\n",
+            None,
+            WorkspaceTrust::Restricted,
+        );
+        assert!(pair_open.lsp_servers.is_empty());
+        let pair_reasons = refusal_reasons(&pair_open, &pair_path);
+        assert!(
+            pair_reasons
+                .iter()
+                .any(|reason| reason == "LSP refused: duplicate [lsp] key \"plugin\""),
+            "{pair_label}: two plugin lines must emit exact duplicate plugin refusal reason (not path match), got {pair_reasons:?}"
+        );
+    }
+}
+
+// traceability: untraced - R1191C-02 (#253) pins the early return after duplicate detection in parse_lsp_assignment so duplicate assignments neither overwrite first-assigned stanza state nor emit fallthrough parse/validation refusals; post-v1 slice-local witness outside features.yaml.
+// mutant: M10 remove the early `return;` after pushing duplicate [lsp] key refusal in parse_lsp_assignment in crates/editxr-app/src/config_loader.rs.
+#[test]
+fn r1191c_02_duplicate_assignment_early_return_preserves_first_stanza_state_on_m10() {
+    use super::{parse_lsp_assignment, LspStanzaState, StagedLspSection};
+
+    // 1. Direct stanza-state pin across all 5 consumed keys (language_id, command, args, transport, plugin).
+    let path = Path::new("/tmp/r1191c-m10.toml");
+    let mut staged = StagedLspSection::default();
+    let mut stanza = LspStanzaState::default();
+
+    parse_lsp_assignment("language_id = \"markdown\"", path, &mut staged, &mut stanza);
+    parse_lsp_assignment(
+        "command = \"/usr/bin/first-lsp\"",
+        path,
+        &mut staged,
+        &mut stanza,
+    );
+    parse_lsp_assignment("args = [\"--first\"]", path, &mut staged, &mut stanza);
+    parse_lsp_assignment("plugin = \"a.dylib\"", path, &mut staged, &mut stanza);
+    parse_lsp_assignment("transport = \"stdio\"", path, &mut staged, &mut stanza);
+    assert!(staged.refusals.is_empty(), "{:?}", staged.refusals);
+
+    // Repeat every key with distinct or malformed values: early return must prevent state mutation
+    // and prevent secondary malformed-value refusals.
+    parse_lsp_assignment("language_id = \"rust\"", path, &mut staged, &mut stanza);
+    parse_lsp_assignment("language_id = 123", path, &mut staged, &mut stanza);
+    parse_lsp_assignment(
+        "command = \"/usr/bin/second-lsp\"",
+        path,
+        &mut staged,
+        &mut stanza,
+    );
+    parse_lsp_assignment("args = [\"--second\"]", path, &mut staged, &mut stanza);
+    parse_lsp_assignment("args = \"not-an-array\"", path, &mut staged, &mut stanza);
+    parse_lsp_assignment("transport = \"tcp\"", path, &mut staged, &mut stanza);
+    parse_lsp_assignment("plugin = \"b.dylib\"", path, &mut staged, &mut stanza);
+
+    assert_eq!(stanza.lang.as_deref(), Some("markdown"));
+    assert_eq!(stanza.cmd.as_deref(), Some("/usr/bin/first-lsp"));
+    assert_eq!(stanza.args, vec!["--first".to_owned()]);
+    assert_eq!(stanza.transport, "stdio");
+    assert_eq!(
+        staged.refusals,
+        vec![
+            "/tmp/r1191c-m10.toml: LSP refused: duplicate [lsp] key \"language_id\"".to_owned(),
+            "/tmp/r1191c-m10.toml: LSP refused: duplicate [lsp] key \"language_id\"".to_owned(),
+            "/tmp/r1191c-m10.toml: LSP refused: duplicate [lsp] key \"command\"".to_owned(),
+            "/tmp/r1191c-m10.toml: LSP refused: duplicate [lsp] key \"args\"".to_owned(),
+            "/tmp/r1191c-m10.toml: LSP refused: duplicate [lsp] key \"args\"".to_owned(),
+            "/tmp/r1191c-m10.toml: LSP refused: duplicate [lsp] key \"transport\"".to_owned(),
+            "/tmp/r1191c-m10.toml: LSP refused: duplicate [lsp] key \"plugin\"".to_owned(),
+        ]
+    );
+
+    // 2. End-to-end pin: valid first + malformed/non-stdio second emits ONLY the duplicate refusal
+    // (if early return is removed, fallthrough also emits malformed/non-stdio refusals).
+    let e2e_cases: &[(&str, &str, &str)] = &[
+        (
+            "r1191c-m10-args",
+            "[lsp.markdown]\ncommand = \"/usr/bin/marksman\"\nargs = [\"--stdio\"]\nargs = \"bad\"\n",
+            "LSP refused: duplicate [lsp] key \"args\"",
+        ),
+        (
+            "r1191c-m10-transport",
+            "[lsp.markdown]\ncommand = \"/usr/bin/marksman\"\ntransport = \"stdio\"\ntransport = \"tcp\"\n",
+            "LSP refused: duplicate [lsp] key \"transport\"",
+        ),
+        (
+            "r1191c-m10-lang",
+            "[lsp]\nlanguage_id = \"markdown\"\nlanguage_id = 123\ncommand = \"/usr/bin/marksman\"\n",
+            "LSP refused: duplicate [lsp] key \"language_id\"",
+        ),
+    ];
+
+    for (label, toml, expected_reason) in e2e_cases {
+        let scratch = OwnedScratch::new(label);
+        let (cfg_path, open) = scratch.load_open(toml, None, WorkspaceTrust::Restricted);
+        assert!(
+            open.lsp_servers.is_empty(),
+            "{label}: {:?}",
+            open.lsp_servers
+        );
+        assert_eq!(
+            refusal_reasons(&open, &cfg_path),
+            vec![(*expected_reason).to_owned()],
+            "{label}: early return must emit only the duplicate refusal without fallthrough refusals"
+        );
+    }
+}
