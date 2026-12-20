@@ -491,3 +491,103 @@ fn collision_crashed_agent_claims_do_not_block_future_edits() {
     );
     assert!(res.is_ok());
 }
+
+// traceability: untraced - supplemental F-025-EVT-02 / CB-COLLISION-INTERSECTION-01 coverage; slice forbids manifest edits (EX-1350).
+#[test]
+fn cb_collision_metadata_is_exact_multi_target_intersection() {
+    use editxr_ipc::json::JsonValue;
+    use std::collections::BTreeSet;
+
+    fn valid_metadata(data: &JsonValue) -> bool {
+        let Some(blocks) = data.get("conflicting_blocks").and_then(JsonValue::as_array) else {
+            return false;
+        };
+        let ids: BTreeSet<_> = blocks.iter().filter_map(JsonValue::as_str).collect();
+        data.get("expected_revision").and_then(JsonValue::as_u64) == Some(3)
+            && data.get("actual_revision").and_then(JsonValue::as_u64) == Some(7)
+            && blocks.len() == 2
+            && ids == BTreeSet::from(["overlap_a", "overlap_b"])
+    }
+
+    let permutations = [
+        (
+            ["untouched_target", "overlap_a", "overlap_b"],
+            ["unrelated_change", "overlap_b", "overlap_a"],
+        ),
+        (
+            ["overlap_b", "untouched_target", "overlap_a"],
+            ["overlap_a", "unrelated_change", "overlap_b"],
+        ),
+        (
+            ["overlap_a", "overlap_b", "untouched_target"],
+            ["overlap_b", "overlap_a", "unrelated_change"],
+        ),
+    ];
+    for (targets, modified) in permutations {
+        let mut arb = CollisionArbitrator::new();
+        let agent = ClientId("agent-intersection".into());
+        let err = arb
+            .arbitrate_transaction(
+                &agent,
+                "ws-collision",
+                BufferRevision::from_u64(3),
+                &targets.map(String::from),
+                BufferRevision::from_u64(7),
+                "ws-collision",
+                &modified.map(String::from),
+                false,
+                1000,
+            )
+            .expect_err("stale overlapping transaction must conflict");
+        assert_eq!(
+            err.code.code(),
+            ApplicationErrorCode::RevisionConflict.code()
+        );
+        let data = err.data.expect("collision carries structured metadata");
+        assert!(valid_metadata(&data), "actual metadata: {data:?}");
+
+        // Test-local corrupted-result controls use the very same oracle as the real call.
+        for (fault, ids) in [
+            ("all targets", targets.to_vec()),
+            ("all changed IDs", modified.to_vec()),
+            (
+                "only first overlap",
+                vec![modified
+                    .into_iter()
+                    .find(|id| targets.contains(id))
+                    .unwrap()],
+            ),
+        ] {
+            let mut corrupted = data.clone();
+            let JsonValue::Object(fields) = &mut corrupted else {
+                panic!("metadata object")
+            };
+            fields
+                .iter_mut()
+                .find(|(key, _)| key == "conflicting_blocks")
+                .unwrap()
+                .1 = JsonValue::Array(
+                ids.into_iter()
+                    .map(|id| JsonValue::String(id.into()))
+                    .collect(),
+            );
+            assert!(
+                !valid_metadata(&corrupted),
+                "accepted {fault}: {corrupted:?}"
+            );
+        }
+        let mut swapped = data.clone();
+        let JsonValue::Object(fields) = &mut swapped else {
+            panic!("metadata object")
+        };
+        for (key, value) in fields {
+            if key == "expected_revision" {
+                *value = JsonValue::Number(7.0);
+            }
+            if key == "actual_revision" {
+                *value = JsonValue::Number(3.0);
+            }
+        }
+        assert!(!valid_metadata(&swapped), "accepted swapped revisions");
+    }
+}
