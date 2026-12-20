@@ -25,6 +25,32 @@ pub const SENSITIVE_CLIPBOARD_UNAVAILABLE_MSG: &str =
 /// Default maximum bytes to copy through terminal escape sequences.
 pub const DEFAULT_MAX_CLIPBOARD_BYTES: usize = 100_000;
 
+/// Longest the sensitive copy waits for a platform clipboard tool to exit (CLIPTO-01).
+#[cfg(unix)]
+const PLATFORM_CLIPBOARD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Waits up to `timeout` for `child` to exit. True only for an exit with success
+/// within the limit. On timeout, or when polling fails, the child is killed and
+/// reaped and the result is false, so a hung helper (a `wl-copy` or `xclip` whose
+/// display is gone) cannot block the caller (CLIPTO-01, CLIPTO-02).
+#[cfg(unix)]
+fn wait_for_tool(child: &mut std::process::Child, timeout: std::time::Duration) -> bool {
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) if std::time::Instant::now() < deadline => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Ok(None) | Err(_) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return false;
+            }
+        }
+    }
+}
+
 /// Standard RFC 4648 Base64 encoding without external dependencies.
 #[must_use]
 pub fn base64_encode(data: &[u8]) -> String {
@@ -406,7 +432,12 @@ impl ClipboardManager {
                         continue;
                     }
                 }
-                if child.wait().is_ok_and(|s| s.success()) {
+                #[cfg(unix)]
+                let exited_ok = wait_for_tool(&mut child, PLATFORM_CLIPBOARD_TIMEOUT);
+                // The candidate list is empty off unix, so this arm never runs there.
+                #[cfg(not(unix))]
+                let exited_ok = child.wait().is_ok_and(|s| s.success());
+                if exited_ok {
                     return Ok(());
                 }
             }
@@ -424,6 +455,55 @@ impl ClipboardManager {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    fn spawn_tool(program: &str, args: &[&str]) -> std::process::Child {
+        std::process::Command::new(program)
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("spawn test helper process")
+    }
+
+    // mutant: CLIPTO-02 wait_for_tool returns false for a clean exit.
+    // traceability: untraced - #1350 CLIPTO-02 a platform clipboard tool that exits 0 within the timeout counts as success.
+    #[cfg(unix)]
+    #[test]
+    fn wait_for_tool_true_exit_counts_as_success() {
+        let mut child = spawn_tool("true", &[]);
+        assert!(wait_for_tool(&mut child, PLATFORM_CLIPBOARD_TIMEOUT));
+    }
+
+    // mutant: CLIPTO-02 wait_for_tool returns true for any exit regardless of status.
+    // traceability: untraced - #1350 CLIPTO-02 a tool that exits non-zero is a failed candidate, not success.
+    #[cfg(unix)]
+    #[test]
+    fn wait_for_tool_false_exit_is_failure() {
+        let mut child = spawn_tool("false", &[]);
+        assert!(!wait_for_tool(&mut child, PLATFORM_CLIPBOARD_TIMEOUT));
+    }
+
+    // mutant: CLIPTO-01 replace the timeout branch with a bare child.wait() (the old behaviour) so a hung tool blocks for 30 s.
+    // traceability: untraced - #1350 CLIPTO-01 a hung clipboard tool is killed and reaped after the timeout.
+    #[cfg(unix)]
+    #[test]
+    fn wait_for_tool_kills_and_reaps_a_hung_tool() {
+        let mut child = spawn_tool("sleep", &["30"]);
+        let started = std::time::Instant::now();
+        assert!(!wait_for_tool(
+            &mut child,
+            std::time::Duration::from_millis(100)
+        ));
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(5),
+            "wait_for_tool returned only after {:?}",
+            started.elapsed()
+        );
+        // Reaped: a second wait finds an already-collected exit status, not a live child.
+        assert!(matches!(child.try_wait(), Ok(Some(_))));
+    }
 
     // traceability: untraced - RFC 4648 standard base64 encoding unit test
     #[test]
