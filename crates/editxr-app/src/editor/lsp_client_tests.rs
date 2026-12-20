@@ -2321,13 +2321,17 @@ fn wait_for_r950_child_reaped(
 // mutant: M661-F2-writer-fail-keeps-child: LspClient::check_timeouts_and_child_status: ignore the writer-failed flag
 #[test]
 fn r950_lsp_f2_writer_pipe_failure_fails_session_and_reaps_child_before_drop() {
+    // The fixture starts slower than the client's 2 s initialize deadline (LSP_INITIALIZE_TIMEOUT),
+    // as a loaded host does. Left Initializing, the first poll would fail the session with
+    // "LSP initialize timed out" and the writer-pipe notice would never be produced.
+    const START_DELAY_SECS: f64 = 2.5;
     ensure_python_stdio_fixture_warmed();
     let dir = ScratchDir::new("r950_f2_writer");
     let script = dir.path().join("close_stdin_server_r950.py");
     let ready = dir.path().join("close_stdin_server_r950.ready");
     std::fs::write(
         &script,
-        "import os, pathlib, sys, time\nos.close(0)\nready = pathlib.Path(sys.argv[1])\ntmp = ready.with_suffix('.tmp')\ntmp.write_text(f'{os.getpid()}\\n')\ntmp.replace(ready)\ntime.sleep(3103)\n",
+        "import os, pathlib, sys, time\ntime.sleep(float(sys.argv[2]))\nos.close(0)\nready = pathlib.Path(sys.argv[1])\ntmp = ready.with_suffix('.tmp')\ntmp.write_text(f'{os.getpid()}\\n')\ntmp.replace(ready)\ntime.sleep(3103)\n",
     )
     .unwrap();
     let doc = dir.path().join("a.md");
@@ -2337,6 +2341,7 @@ fn r950_lsp_f2_writer_pipe_failure_fails_session_and_reaps_child_before_drop() {
         args: vec![
             script.to_string_lossy().into_owned(),
             ready.to_string_lossy().into_owned(),
+            START_DELAY_SECS.to_string(),
         ],
         transport: "stdio".to_owned(),
     };
@@ -2359,6 +2364,16 @@ fn r950_lsp_f2_writer_pipe_failure_fails_session_and_reaps_child_before_drop() {
     #[cfg(unix)]
     assert!(child_pid.is_some(), "missing spawned child pid");
 
+    // Finish the handshake first: an Initializing session is failed by the initialize deadline,
+    // which is a different terminal path from the one under test.
+    let init_id = init_id_of(&client);
+    client.handle_incoming_json(
+        &init_result(init_id),
+        Some(&doc),
+        BufferRevision::from_u64(1),
+        |_| None,
+    );
+
     let wait_budget = fixture_protocol_budget(30);
     let ready_deadline = Instant::now() + wait_budget;
     while !ready.exists() && Instant::now() < ready_deadline {
@@ -2377,17 +2392,31 @@ fn r950_lsp_f2_writer_pipe_failure_fails_session_and_reaps_child_before_drop() {
         BufferRevision::from_u64(1),
         |_| None,
     );
+    // Wait for the observable event, the session failed with the pipe reason, not for a fixed time.
+    // `poll` hands a notice out once, so every notice is kept; a send that met the already-flagged
+    // pipe fails the session itself and leaves the same reason in `last_status`.
     let notice_deadline = Instant::now() + wait_budget;
-    let mut saw_pipe_notice = false;
+    let mut notices: Vec<String> = Vec::new();
+    let mut saw_pipe_failure = false;
     while Instant::now() < notice_deadline {
-        let notice = client.poll(Some(&doc), BufferRevision::from_u64(1), |_| None);
-        if notice.is_some_and(|n| n.contains("outgoing pipe")) {
-            saw_pipe_notice = true;
+        notices.extend(client.poll(Some(&doc), BufferRevision::from_u64(1), |_| None));
+        saw_pipe_failure = notices.iter().any(|n| n.contains("outgoing pipe"))
+            || client
+                .last_status()
+                .is_some_and(|status| status.contains("outgoing pipe"));
+        if saw_pipe_failure {
             break;
         }
         std::thread::sleep(FIXTURE_POLL_INTERVAL);
     }
-    assert!(saw_pipe_notice, "poll must report the dead writer pipe");
+    assert!(
+        saw_pipe_failure,
+        "no outgoing-pipe failure within {wait_budget:?}: notices {notices:?}, last_status {:?}, \
+         accepts_document_sync {}, has_child_process {}",
+        client.last_status(),
+        client.accepts_document_sync(),
+        client.has_child_process(),
+    );
     assert_eq!(client.last_synced_revision, None);
     assert!(
         wait_for_r950_child_reaped(&mut client, &doc, BufferRevision::from_u64(1), child_pid),
