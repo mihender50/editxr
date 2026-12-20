@@ -30,9 +30,10 @@ pub const DEFAULT_MAX_CLIPBOARD_BYTES: usize = 100_000;
 const PLATFORM_CLIPBOARD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Waits up to `timeout` for `child` to exit. True only for an exit with success
-/// within the limit. On timeout, or when polling fails, the child is killed and
-/// reaped and the result is false, so a hung helper (a `wl-copy` or `xclip` whose
-/// display is gone) cannot block the caller (CLIPTO-01, CLIPTO-02).
+/// within the limit. On timeout the child is killed and reaped and the result is
+/// false, so a hung helper (a `wl-copy` or `xclip` whose display is gone) cannot
+/// block the caller (CLIPTO-01, CLIPTO-02, CLIPTO-03). The same arm also handles a
+/// failed status poll; no test reaches that case.
 #[cfg(unix)]
 fn wait_for_tool(child: &mut std::process::Child, timeout: std::time::Duration) -> bool {
     let deadline = std::time::Instant::now() + timeout;
@@ -485,12 +486,14 @@ mod tests {
         assert!(!wait_for_tool(&mut child, PLATFORM_CLIPBOARD_TIMEOUT));
     }
 
+    // mutant: CLIPTO-03 delete `let _ = child.wait();` in the timeout arm of wait_for_tool, so the killed tool stays a zombie.
     // mutant: CLIPTO-01 replace the timeout branch with a bare child.wait() (the old behaviour) so a hung tool blocks for 30 s.
-    // traceability: untraced - #1350 CLIPTO-01 a hung clipboard tool is killed and reaped after the timeout.
+    // traceability: untraced - #1350 CLIPTO-01, CLIPTO-03 a hung clipboard tool is killed and reaped after the timeout.
     #[cfg(unix)]
     #[test]
     fn wait_for_tool_kills_and_reaps_a_hung_tool() {
         let mut child = spawn_tool("sleep", &["30"]);
+        let pid = child.id().to_string();
         let started = std::time::Instant::now();
         assert!(!wait_for_tool(
             &mut child,
@@ -501,8 +504,20 @@ mod tests {
             "wait_for_tool returned only after {:?}",
             started.elapsed()
         );
-        // Reaped: a second wait finds an already-collected exit status, not a live child.
-        assert!(matches!(child.try_wait(), Ok(Some(_))));
+        // Reaped: no process with this pid remains, not even a zombie. `try_wait` or
+        // `wait` on the child would collect the status itself and hide a missing reap,
+        // so the check asks the process table instead. A killed child that was never
+        // waited for shows a `Z` state here.
+        let listing = std::process::Command::new("ps")
+            .args(["-o", "stat=", "-p", &pid])
+            .output()
+            .expect("run ps");
+        let state = String::from_utf8_lossy(&listing.stdout);
+        assert!(
+            state.trim().is_empty(),
+            "pid {pid} is still in the process table with state {:?}",
+            state.trim()
+        );
     }
 
     // traceability: untraced - RFC 4648 standard base64 encoding unit test
